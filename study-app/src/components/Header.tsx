@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Search,
   Menu,
@@ -76,12 +77,13 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
+          <Link
+            to="/"
             className="brand-button"
             onClick={onGoHome}
-            aria-label="Return to TCS NQT Dashboard"
-            title="TCS NQT Prep Hub Dashboard"
+            aria-label="Return to ReadyForPlac Dashboard"
+            title="ReadyForPlac Study Hub"
+            style={{ textDecoration: 'none' }}
           >
             <div className="brand-logo-emblem" aria-hidden="true">
               <GraduationCap size={20} strokeWidth={2.3} />
@@ -98,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
                 Numerical &bull; Reasoning &bull; Verbal &bull; Advance
               </div>
             </div>
-          </button>
+          </Link>
         </div>
 
         {/* Center: Command-Style Search Bar (Desktop / Tablet) */}

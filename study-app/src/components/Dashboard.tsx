@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { SubjectArea } from '../types/syllabus';
+import { getTopicPath } from '../data/seoRoutes';
 import {
   BookOpen,
   CheckCircle,
@@ -162,7 +164,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="subject-section-tag">TCS National Qualifier Test (NQT)</span>
             <span className="subject-difficulty-tag">Placement Cycle 2027</span>
           </div>
-          <h2 className="welcome-headline">Welcome back, Scholar 👋</h2>
+          <h1 className="welcome-headline">Welcome back, Scholar 👋</h1>
           <p className="welcome-subtext">
             Your centralized, interactive study environment for quantitative aptitude, logical reasoning, and placement tests. Verified notes feature KaTeX mathematics, interactive tools, and quiz simulation.
           </p>
@@ -170,14 +172,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         <div className="welcome-quick-actions">
           {nextUpTopic && (
-            <button
-              type="button"
+            <Link
+              to={getTopicPath(nextUpTopic.id)}
               className="dark-hero-action-btn"
-              onClick={() => onSelectTopic(nextUpTopic.id)}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              style={{ textDecoration: 'none' }}
             >
               <Zap size={16} />
               <span>Resume Study</span>
-            </button>
+            </Link>
           )}
         </div>
       </div>
@@ -257,14 +260,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
 
               {nextUpTopic && (
-                <button
-                  type="button"
+                <Link
+                  to={getTopicPath(nextUpTopic.id)}
                   className="dark-hero-action-btn"
-                  onClick={() => onSelectTopic(nextUpTopic.id)}
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  style={{ textDecoration: 'none' }}
                 >
                   <span>Continue: {nextUpTopic.title}</span>
                   <ArrowRight size={16} />
-                </button>
+                </Link>
               )}
             </div>
 
@@ -325,15 +329,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             <div className="featured-lessons-grid">
               {featuredLessons.map(lesson => (
-                <div
+                <Link
                   key={lesson.id}
+                  to={getTopicPath(lesson.id)}
                   className="featured-lesson-card"
-                  onClick={() => onSelectTopic(lesson.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') onSelectTopic(lesson.id);
-                  }}
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  style={{ textDecoration: 'none' }}
                 >
                   <div>
                     <div className="subject-card-header">
@@ -352,7 +353,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       Open Lesson <ArrowRight size={14} />
                     </span>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -417,9 +418,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-action)' }}>HIGH YIELD</span>
             </div>
 
-            <div
+            <Link
+              to={getTopicPath('percentages')}
               className="priority-item-card"
-              onClick={() => onSelectTopic('percentages')}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              style={{ textDecoration: 'none' }}
             >
               <div className="priority-item-tag">
                 <Target size={12} />
@@ -432,11 +435,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="priority-item-action">
                 Review Table <ArrowRight size={12} />
               </span>
-            </div>
+            </Link>
 
-            <div
+            <Link
+              to={getTopicPath('speed-time-and-distance')}
               className="priority-item-card"
-              onClick={() => onSelectTopic('speed-time-and-distance')}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              style={{ textDecoration: 'none' }}
             >
               <div className="priority-item-tag">
                 <Zap size={12} />
@@ -449,11 +454,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="priority-item-action">
                 Open TSD Lesson <ArrowRight size={12} />
               </span>
-            </div>
+            </Link>
 
-            <div
+            <Link
+              to={getTopicPath('profit-and-loss')}
               className="priority-item-card"
-              onClick={() => onSelectTopic('profit-and-loss')}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              style={{ textDecoration: 'none' }}
             >
               <div className="priority-item-tag">
                 <Sparkles size={12} />
@@ -466,7 +473,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span className="priority-item-action">
                 View Golden Ratio <ArrowRight size={12} />
               </span>
-            </div>
+            </Link>
           </div>
 
           {/* Exam Strategy Heuristic Card */}

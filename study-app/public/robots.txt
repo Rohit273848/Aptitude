@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://readyforplac.vercel.app/sitemap.xml

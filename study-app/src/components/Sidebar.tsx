@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { SubjectArea, Topic, TopicGroup } from '../types/syllabus';
+import { getTopicPath } from '../data/seoRoutes';
 import {
   GraduationCap,
   ChevronDown,
@@ -196,25 +198,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <li key={topic.id} className="sidebar-topic-row">
         <div
           className={`sidebar-topic-item ${isSelected ? 'active' : ''} ${!isReady ? 'not-ready' : ''}`}
-          onClick={() => {
-            if (isReady) handleSelectTopicWrapper(topic.id);
-          }}
-          role="button"
-          tabIndex={isReady ? 0 : -1}
           aria-disabled={!isReady}
-          aria-current={isSelected ? 'page' : undefined}
-          aria-label={`${topic.title}. ${isReady ? (isDone ? 'Completed' : 'Not completed') : 'Notes not available yet'}.`}
           title={!isReady ? 'Notes not available yet' : undefined}
-          onKeyDown={e => {
-            if (isReady && (e.key === 'Enter' || e.key === ' ')) {
-              e.preventDefault();
-              handleSelectTopicWrapper(topic.id);
-            }
-          }}
         >
-          <span className="sidebar-topic-name" title={topic.title}>
-            {topic.title}
-          </span>
+          {isReady ? (
+            <Link
+              to={getTopicPath(topic.id)}
+              className="sidebar-topic-name"
+              title={topic.title}
+              aria-current={isSelected ? 'page' : undefined}
+              onClick={() => {
+                if (isMobileOpen) onCloseMobile();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              style={{ textDecoration: 'none', color: 'inherit' }}
+            >
+              {topic.title}
+            </Link>
+          ) : (
+            <span className="sidebar-topic-name" title={topic.title}>
+              {topic.title}
+            </span>
+          )}
 
           <div className="sidebar-topic-meta">
             <button
@@ -377,14 +382,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Dashboard Link Row */}
       <div className="sidebar-home-link-row">
-        <button
-          type="button"
+        <Link
+          to="/"
           className={`sidebar-dashboard-nav-btn ${!selectedTopicId ? 'active' : ''}`}
           onClick={handleGoHomeWrapper}
+          style={{ textDecoration: 'none' }}
         >
           <Layers size={16} />
           <span>Syllabus Overview</span>
-        </button>
+        </Link>
       </div>
 
       {/* Independently Scrollable Navigation Area */}
