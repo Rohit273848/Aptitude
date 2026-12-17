@@ -18,7 +18,8 @@ import {
   AlertCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Server
+  Server,
+  Container
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -53,6 +54,8 @@ const getSubjectIcon = (subjectId: string, size = 17) => {
       return <Code size={size} aria-hidden="true" />;
     case 'system-design-hld':
       return <Server size={size} aria-hidden="true" />;
+    case 'devops-cloud-containers':
+      return <Container size={size} aria-hidden="true" />;
     default:
       return <BookOpen size={size} aria-hidden="true" />;
   }
@@ -73,16 +76,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [searchFilter, setSearchFilter] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Expanded subject groups state (Foundation Numerical Ability open by default)
-  const [expandedSubjects, setExpandedSubjects] = useState<{ [key: string]: boolean }>({
-    'foundation-numerical-ability': true,
-    'foundation-reasoning-ability': false,
-    'foundation-verbal-ability': false,
-    'advance-quantitative-ability': false,
-    'advance-reasoning-ability': false,
-    'dsa-data-structures-algorithms': true,
-    'system-design-hld': true
-  });
+  // Expanded subject groups state (all collapsed by default)
+  const [expandedSubjects, setExpandedSubjects] = useState<{ [key: string]: boolean }>({});
 
   // When a topic is selected, automatically expand its parent subject
   useEffect(() => {
@@ -170,6 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const advanceSubjects = filteredSyllabus.filter(s => s.section === 'Advance');
   const dsaSubjects = filteredSyllabus.filter(s => s.section === 'DSA');
   const systemDesignSubjects = filteredSyllabus.filter(s => s.section === 'System Design');
+  const devopsSubjects = filteredSyllabus.filter(s => s.section === 'DevOps');
 
   const handleSelectTopicWrapper = (topicId: string) => {
     onSelectTopic(topicId);
@@ -199,14 +195,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return (
       <li key={topic.id} className="sidebar-topic-row">
         <div
-          className={`sidebar-topic-item ${isSelected ? 'active' : ''}`}
-          onClick={() => handleSelectTopicWrapper(topic.id)}
+          className={`sidebar-topic-item ${isSelected ? 'active' : ''} ${!isReady ? 'not-ready' : ''}`}
+          onClick={() => {
+            if (isReady) handleSelectTopicWrapper(topic.id);
+          }}
           role="button"
-          tabIndex={0}
+          tabIndex={isReady ? 0 : -1}
+          aria-disabled={!isReady}
           aria-current={isSelected ? 'page' : undefined}
-          aria-label={`${topic.title}. Status: ${isReady ? 'Ready to study' : 'Notes needed'}. ${isDone ? 'Completed' : 'Not completed'}.`}
+          aria-label={`${topic.title}. ${isReady ? (isDone ? 'Completed' : 'Not completed') : 'Notes not available yet'}.`}
+          title={!isReady ? 'Notes not available yet' : undefined}
           onKeyDown={e => {
-            if (e.key === 'Enter' || e.key === ' ') {
+            if (isReady && (e.key === 'Enter' || e.key === ' ')) {
               e.preventDefault();
               handleSelectTopicWrapper(topic.id);
             }
@@ -217,20 +217,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
 
           <div className="sidebar-topic-meta">
-            {isReady ? (
-              <span className="topic-status-pill ready" title="Verified notes available">
-                Ready
-              </span>
-            ) : (
-              <span className="topic-status-pill needed" title="Notes needed">
-                Needed
-              </span>
-            )}
-
             <button
               type="button"
               className={`sidebar-complete-btn ${isDone ? 'checked' : ''}`}
-              onClick={e => onToggleCompleteTopic(topic.id, e)}
+              disabled={!isReady}
+              onClick={e => {
+                if (isReady) onToggleCompleteTopic(topic.id, e);
+              }}
               title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
               aria-label={isDone ? `Mark ${topic.title} as incomplete` : `Mark ${topic.title} as completed`}
             >
@@ -456,6 +449,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="sidebar-section-list">
                   {systemDesignSubjects.map(subject => renderSubject(subject))}
+                </div>
+              </>
+            )}
+
+            {/* DevOps & Containers Section Heading */}
+            {devopsSubjects.length > 0 && (
+              <>
+                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
+                  <span className="sidebar-section-label">DevOps &amp; Containers</span>
+                  <span className="sidebar-section-badge devops">DevOps</span>
+                </div>
+                <div className="sidebar-section-list">
+                  {devopsSubjects.map(subject => renderSubject(subject))}
                 </div>
               </>
             )}

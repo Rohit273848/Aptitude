@@ -14,9 +14,10 @@ import { ProfitLossView } from './components/ProfitLossView';
 import { NumberSystemView } from './components/NumberSystemView';
 import { EmptyTopicView } from './components/EmptyTopicView';
 import { AddNotesModal } from './components/AddNotesModal';
-import { NotesContextRail } from './components/NotesContextRail';
 import { DSANotesPage } from './components/dsa/DSANotesPage';
 import { SystemDesignNotesPage } from './pages/SystemDesign/SystemDesignNotesPage';
+import { DevOpsNotesPage } from './pages/DevOps/DevOpsNotesPage';
+import { TopicNavigationFooter } from './components/TopicNavigationFooter';
 import { ArrowRight, Check, Search, Sparkles } from 'lucide-react';
 
 const STORAGE_KEY = 'tcs_nqt_completed_topics';
@@ -254,6 +255,17 @@ export const App: React.FC = () => {
     return getAllTopics().filter(item => item.topic.status === 'ready');
   }, []);
 
+  // Previous & Next ready topic in syllabus order
+  const { prevTopicItem, nextTopicItem } = useMemo(() => {
+    if (!selectedTopicId) return { prevTopicItem: null, nextTopicItem: null };
+    const idx = readyTopicsList.findIndex(item => item.topic.id === selectedTopicId);
+    if (idx === -1) return { prevTopicItem: null, nextTopicItem: null };
+    return {
+      prevTopicItem: idx > 0 ? readyTopicsList[idx - 1] : null,
+      nextTopicItem: idx < readyTopicsList.length - 1 ? readyTopicsList[idx + 1] : null
+    };
+  }, [selectedTopicId, readyTopicsList]);
+
   const completedReadyCount = useMemo(() => {
     const readyIds = new Set(readyTopicsList.map(item => item.topic.id));
     return completedTopics.filter(id => readyIds.has(id)).length;
@@ -329,31 +341,42 @@ export const App: React.FC = () => {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  {searchResults.map(({ topic, group, subject }) => (
+                  {searchResults.map(({ topic, group, subject }) => {
+                    const isReady = topic.status === 'ready';
+                    return (
                     <div
                       key={topic.id}
                       className="search-result-item"
-                      onClick={() => handleSelectTopic(topic.id)}
+                      onClick={() => {
+                        if (isReady) handleSelectTopic(topic.id);
+                      }}
+                      aria-disabled={!isReady}
+                      style={{
+                        cursor: isReady ? 'pointer' : 'not-allowed',
+                        opacity: isReady ? 1 : 0.5
+                      }}
                     >
                       <div className="search-result-info">
                         <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.25rem', fontWeight: 600 }}>
                           {subject.section} Section &bull; {subject.title} &bull; {group.title}
                         </div>
-                        <h4 style={{ fontSize: '1.05rem', color: 'var(--primary-action)', fontWeight: 700 }}>
+                        <h4
+                          style={{
+                            fontSize: '1.05rem',
+                            color: 'var(--primary-action)',
+                            fontWeight: 700
+                          }}
+                        >
                           {topic.title}
                         </h4>
                       </div>
 
                       <div className="search-result-actions">
-                        {topic.status === 'ready' ? (
-                          <span className="topic-status-pill ready">Ready to study</span>
-                        ) : (
-                          <span className="topic-status-pill needed">Notes needed</span>
-                        )}
                         <ArrowRight size={16} color="var(--primary-action)" />
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -376,6 +399,14 @@ export const App: React.FC = () => {
           ) : currentTopicData && (currentTopicData.subject.section === 'System Design' || currentTopicData.topic.id.startsWith('hld-')) && currentTopicData.topic.status === 'ready' ? (
             /* Dedicated Dynamic System Design Learning Page */
             <SystemDesignNotesPage
+              topicId={currentTopicData.topic.id}
+              isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+              onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+              onGoHome={handleGoHome}
+            />
+          ) : currentTopicData && (currentTopicData.subject.section === 'DevOps' || currentTopicData.topic.id.startsWith('devops-')) && currentTopicData.topic.status === 'ready' ? (
+            /* Dedicated Dynamic DevOps Learning Page */
+            <DevOpsNotesPage
               topicId={currentTopicData.topic.id}
               isCompleted={completedTopics.includes(currentTopicData.topic.id)}
               onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
@@ -424,12 +455,6 @@ export const App: React.FC = () => {
                   />
                 )}
               </div>
-
-              <NotesContextRail
-                topicTitle={currentTopicData.topic.title}
-                isCompleted={completedTopics.includes(currentTopicData.topic.id)}
-                onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
-              />
             </div>
           ) : currentTopicData ? (
             /* Empty State for topics without notes */
@@ -446,6 +471,14 @@ export const App: React.FC = () => {
                 Return to Dashboard
               </button>
             </div>
+          )}
+
+          {!searchQuery.trim() && selectedTopicId && currentTopicData && (
+            <TopicNavigationFooter
+              prevItem={prevTopicItem}
+              nextItem={nextTopicItem}
+              onSelectTopic={handleSelectTopic}
+            />
           )}
         </main>
       </div>

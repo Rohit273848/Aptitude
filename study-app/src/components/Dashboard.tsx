@@ -66,6 +66,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Featured lessons data mapping
   const featuredLessons = [
     {
+      id: 'devops-docker',
+      title: 'Docker: Complete Containerization Guide',
+      difficulty: 'Medium',
+      section: 'DevOps',
+      desc: 'Images vs Containers, Client-Daemon-Hub architecture, Docker vs VMs, CLI commands, layering, port binding, networking, Compose YAML, Dockerfiles, and persistent volumes.',
+      stats: '10 Modules • Interactive CLI Builder • Mermaid'
+    },
+    {
       id: 'hld-foundations',
       title: 'System Design Foundations & The 9 Principles',
       difficulty: 'Medium',
@@ -372,7 +380,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div key={subject.id} className="subject-card">
                     <div>
                       <div className="subject-card-header">
-                        <span className={`subject-section-tag ${subject.section === 'System Design' ? 'hld' : ''}`}>{subject.section}</span>
+                        <span className={`subject-section-tag ${subject.section === 'System Design' ? 'hld' : subject.section === 'DevOps' ? 'devops' : ''}`}>{subject.section}</span>
                         <span className="subject-difficulty-tag">{subject.difficulty}</span>
                       </div>
                       <h4 className="subject-card-title">{subject.title}</h4>

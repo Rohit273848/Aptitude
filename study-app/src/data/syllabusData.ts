@@ -548,9 +548,11 @@ export const syllabusData: SubjectArea[] = [
           {
             id: 'dsa-trees-05-symmetrical-tree',
             title: 'Trees 05: Symmetrical Binary Trees',
+            title: 'Trees 05: Symmetric Tree & Invert Tree (Mirror Reflection)',
             status: 'ready',
             noteFile: 'DSA/Trees_05_Symmetrical_Tree.md',
             summary: 'Episode 05 (Padho with Pratyush): Checking for symmetrical mirror binary trees (LeetCode 101). Cross-branch dual-node recursion (t1.left <-> t2.right) and iterative BFS queue pair verification.',
+            summary: 'Episode 05 (Padho with Pratyush): Master LeetCode 101 (Symmetric Tree) via the physics of mirrors and cross-recursion, and LeetCode 226 (Invert Binary Tree) via the corporate department swap analogy, with execution trace tables and Java implementations.',
             formulaCount: 2,
             exampleCount: 2
           },
@@ -765,6 +767,33 @@ export const syllabusData: SubjectArea[] = [
             status: 'needed',
             noteFile: 'SystemDesign/Design_a_Payment_System.md',
             summary: 'Fault-tolerant financial transactions (Stripe/PayPal): Exactly-once processing with Idempotency keys, Double-entry bookkeeping ledger, Payment gateway reconciliation, and Two-Phase Commit / Saga.'
+          }
+        ]
+      }
+    ]
+  },
+  // ==========================================
+  // DEVOPS & CONTAINERS SECTION
+  // ==========================================
+  {
+    id: 'devops-cloud-containers',
+    title: 'DevOps & Containers',
+    section: 'DevOps',
+    difficulty: 'Medium',
+    description: 'Containerization, Docker architecture, multi-container orchestration with Docker Compose, custom Dockerfiles, networking, and persistent volumes.',
+    groups: [
+      {
+        id: 'group-devops-containerization',
+        title: 'Containerization & Runtime',
+        topics: [
+          {
+            id: 'devops-docker',
+            title: 'Docker: Complete Containerization Master Guide',
+            status: 'ready',
+            noteFile: 'DevOps/Docker.md',
+            summary: 'End-to-end Docker guide: Images vs Containers, Client-Daemon-Hub workflow, Docker vs VMs, essential CLI, image layering, port binding, bridge networking, Docker Compose, Dockerfiles, and Volumes.',
+            formulaCount: 10,
+            exampleCount: 5
           }
         ]
       }

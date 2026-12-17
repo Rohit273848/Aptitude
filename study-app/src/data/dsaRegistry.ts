@@ -252,21 +252,23 @@ export const dsaRegistry: Record<string, DSATopicData> = {
 
   'dsa-trees-05-symmetrical-tree': {
     id: 'dsa-trees-05-symmetrical-tree',
-    title: 'Trees 05: Symmetrical Binary Trees',
+    title: 'Trees 05: Symmetric Tree & Invert Tree (Mirror Reflection)',
     slug: 'trees-05-symmetrical-tree',
     category: 'Binary Trees',
     difficulty: 'Easy',
     estimatedTime: '30 mins',
     problemCount: 2,
     topicsCovered: [
-      'The Mirror Reflection Paradigm & Central Vertical Axis',
-      'The Dual-Node Crossing Rule (t1.left <-> t2.right & t1.right <-> t2.left)',
-      'Check for Symmetrical Binary Tree (LeetCode 101) [Recursive DFS]',
-      'Check for Symmetrical Binary Tree (LeetCode 101) [Iterative BFS Queue Pairs]',
-      'The SameTree vs MirrorTree Interview Blunder'
+      'Core Intuition: The Physics of Mirrors (Distance & Reflection Invariant)',
+      'The Outer-Inner Crossing Principle: Outer Pairs vs. Inner Pairs',
+      'Problem 1: Symmetric Tree (LeetCode 101)',
+      'Tabular Dry Run: Counter-Example Analysis (Structural Asymmetry Trap)',
+      'Problem 2: Invert Binary Tree (LeetCode 226 — The Max Howell Google Question)',
+      'The Corporate Hierarchy Analogy (CEO, COO, CFO & Departmental Swaps)',
+      'The Overwrite Bug Trap: In-Place Swapping Pitfall'
     ],
     summary:
-      'Episode 05 of Padho with Pratyush Tree Series: Master LeetCode 101 (Symmetric Tree). Understand mirror reflection duality, dual recursion with branch crossing, and iterative BFS queue pair verification.',
+      'Episode 05 of Padho with Pratyush Tree Series: Master LeetCode 101 (Symmetric Tree) via the physics of mirrors and cross-recursion, and LeetCode 226 (Invert Binary Tree) via the corporate department swap analogy, with execution trace tables and Java implementations.',
     markdownContent: trees05SymmetricTreeRaw,
     problems: []
   },

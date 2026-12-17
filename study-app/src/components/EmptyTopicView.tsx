@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Topic, TopicGroup, SubjectArea } from '../types/syllabus';
-import { FileText, PlusCircle, Copy, Check, ExternalLink, Sparkles, Code2 } from 'lucide-react';
+import { FileText, PlusCircle, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
 
 interface EmptyTopicViewProps {
   topic: Topic;
@@ -263,49 +263,6 @@ The final result is $\\Large \\boxed{\\mathbf{Answer}}$.
               </>
             )}
           </button>
-        </div>
-      </div>
-
-      {/* Quick Integration Instructions */}
-      <div className="add-notes-guide-box">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
-          <Code2 size={20} color="var(--primary-action)" />
-          <h4 style={{ fontSize: '1.15rem', color: 'var(--text-main)' }}>
-            Quick Markdown Specification
-          </h4>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-          <div style={{ background: 'var(--bg-secondary)', padding: '1.15rem', borderRadius: 'var(--radius-md)' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
-              1. Recommended File
-            </div>
-            <code style={{ fontSize: '0.82rem', color: 'var(--primary-action)', fontFamily: 'var(--font-mono)' }}>
-              {suggestedPath}
-            </code>
-          </div>
-
-          <div style={{ background: 'var(--bg-secondary)', padding: '1.15rem', borderRadius: 'var(--radius-md)' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
-              {isDsa ? '2. Code & Complexity' : '2. Math Formulas'}
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              {isDsa ? (
-                <>Format code blocks &amp; KaTeX <code>$\mathcal{'{O}'}(N)$</code></>
-              ) : (
-                <>Center with <code>$$ \Large \boxed{'{...}'} $$</code></>
-              )}
-            </div>
-          </div>
-
-          <div style={{ background: 'var(--bg-secondary)', padding: '1.15rem', borderRadius: 'var(--radius-md)' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
-              3. App Integration
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              Change status in <code>syllabusData.ts</code> to <code>'ready'</code>
-            </div>
-          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { marked } from 'marked';
 import katex from 'katex';
 import mermaid from 'mermaid';
@@ -207,6 +207,19 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   }, [body]);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const [themeAttr, setThemeAttr] = useState<string>(
+    () => document.documentElement.getAttribute('data-theme') || 'light'
+  );
+
+  // Watch data-theme changes so Mermaid diagrams re-render cleanly on theme toggle
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const current = document.documentElement.getAttribute('data-theme') || 'light';
+      setThemeAttr(current);
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
 
   // Render Mermaid diagrams into SVGs
   useEffect(() => {
@@ -215,13 +228,14 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
 
     diagramContainers.forEach(async (el, index) => {
       const rawCode = el.getAttribute('data-mermaid-code');
-      if (!rawCode || el.getAttribute('data-rendered') === 'true') return;
+      if (!rawCode) return;
+      if (el.getAttribute('data-rendered-theme') === themeAttr) return;
 
       const code = decodeURIComponent(rawCode);
       const uniqueId = `mermaid-svg-${Date.now()}-${index}-${Math.random().toString(36).substring(2, 7)}`;
 
       try {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const isDark = themeAttr === 'dark';
         mermaid.initialize({
           startOnLoad: false,
           theme: isDark ? 'dark' : 'neutral',
@@ -231,12 +245,13 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         const { svg } = await mermaid.render(uniqueId, code);
         el.innerHTML = svg;
         el.setAttribute('data-rendered', 'true');
+        el.setAttribute('data-rendered-theme', themeAttr);
       } catch (err) {
         console.error('Mermaid render error:', err);
         el.innerHTML = `<pre class="mermaid-fallback-code"><code>${code}</code></pre>`;
       }
     });
-  }, [renderedHtml]);
+  }, [renderedHtml, themeAttr]);
 
   return (
     <div
