@@ -547,11 +547,9 @@ export const syllabusData: SubjectArea[] = [
           },
           {
             id: 'dsa-trees-05-symmetrical-tree',
-            title: 'Trees 05: Symmetrical Binary Trees',
             title: 'Trees 05: Symmetric Tree & Invert Tree (Mirror Reflection)',
             status: 'ready',
             noteFile: 'DSA/Trees_05_Symmetrical_Tree.md',
-            summary: 'Episode 05 (Padho with Pratyush): Checking for symmetrical mirror binary trees (LeetCode 101). Cross-branch dual-node recursion (t1.left <-> t2.right) and iterative BFS queue pair verification.',
             summary: 'Episode 05 (Padho with Pratyush): Master LeetCode 101 (Symmetric Tree) via the physics of mirrors and cross-recursion, and LeetCode 226 (Invert Binary Tree) via the corporate department swap analogy, with execution trace tables and Java implementations.',
             formulaCount: 2,
             exampleCount: 2

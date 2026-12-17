@@ -1,1 +1,1 @@
-export { DSANotesPage } from '../../pages/DSA/DSANotesPage';
+export { DSANotesPage } from '../../pages/dsa/DSANotesPage';
