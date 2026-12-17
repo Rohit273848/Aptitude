@@ -32,7 +32,7 @@
   --bg-hover: rgba(14, 159, 120, 0.06);
 
   /* Ambient Mesh Gradients */
-  --bg-ambient-gradient: 
+  --bg-ambient-gradient:
     radial-gradient(circle at 10% 8%, rgba(232, 240, 235, 0.95) 0%, transparent 45%),
     radial-gradient(circle at 92% 82%, rgba(247, 243, 237, 0.9) 0%, transparent 45%),
     radial-gradient(circle at 50% 50%, rgba(243, 245, 242, 0.5) 0%, transparent 70%),
@@ -142,7 +142,8 @@
 /* ==========================================================================
    Dark Theme Design Tokens
    ========================================================================== */
-[data-theme="dark"], body.theme-dark {
+[data-theme="dark"],
+body.theme-dark {
   --bg-app: #0F1318;
   --bg-secondary: #161B22;
   --bg-surface: #181E26;
@@ -156,7 +157,7 @@
   --bg-nav-solid: #181E26;
   --bg-hover: rgba(16, 185, 129, 0.08);
 
-  --bg-ambient-gradient: 
+  --bg-ambient-gradient:
     radial-gradient(circle at 12% 10%, rgba(14, 159, 120, 0.08) 0%, transparent 45%),
     radial-gradient(circle at 88% 85%, rgba(244, 119, 53, 0.06) 0%, transparent 45%),
     radial-gradient(circle at 50% 50%, rgba(15, 19, 24, 0.6) 0%, transparent 70%),
@@ -223,7 +224,9 @@
 /* ==========================================================================
    Base Styles & Reset
    ========================================================================== */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -306,7 +309,10 @@ body {
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -321,18 +327,40 @@ body {
 }
 
 /* Typography Hierarchy */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   color: var(--text-main);
   font-weight: 700;
   line-height: 1.28;
   letter-spacing: -0.018em;
 }
 
-h1 { font-size: 2.15rem; letter-spacing: -0.03em; }
-h2 { font-size: 1.65rem; letter-spacing: -0.025em; }
-h3 { font-size: 1.3rem; letter-spacing: -0.018em; }
-h4 { font-size: 1.1rem; }
-h5 { font-size: 0.95rem; }
+h1 {
+  font-size: 2.15rem;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+
+h3 {
+  font-size: 1.3rem;
+  letter-spacing: -0.018em;
+}
+
+h4 {
+  font-size: 1.1rem;
+}
+
+h5 {
+  font-size: 0.95rem;
+}
 
 p {
   color: var(--text-body);
@@ -401,7 +429,8 @@ a:hover {
 /* ==========================================================================
    App Shell Layout - Modern Floating Structure
    ========================================================================== */
-html, body {
+html,
+body {
   overflow-x: hidden;
   max-width: 100vw;
   -webkit-tap-highlight-color: transparent;
@@ -543,7 +572,8 @@ html, body {
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
-.mobile-reading-fab:hover, .mobile-reading-fab:active {
+.mobile-reading-fab:hover,
+.mobile-reading-fab:active {
   transform: scale(1.04);
   background: var(--primary-action-hover);
 }
@@ -570,7 +600,8 @@ html, body {
   transition: transform 0.15s ease;
 }
 
-.mobile-back-to-top-fab:hover, .mobile-back-to-top-fab:active {
+.mobile-back-to-top-fab:hover,
+.mobile-back-to-top-fab:active {
   transform: translateY(-2px);
   color: var(--primary-action);
 }
@@ -632,6 +663,7 @@ html, body {
   from {
     transform: translateY(100%);
   }
+
   to {
     transform: translateY(0);
   }
@@ -940,6 +972,7 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
@@ -1657,8 +1690,15 @@ html, body {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 2-Column Dashboard Grid */
@@ -3529,7 +3569,8 @@ html, body {
     gap: 0.75rem;
   }
 
-  .featured-lessons-grid, .subjects-grid {
+  .featured-lessons-grid,
+  .subjects-grid {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 1.15rem;
   }
@@ -3641,7 +3682,8 @@ html, body {
     gap: 0.65rem;
   }
 
-  .featured-lessons-grid, .subjects-grid {
+  .featured-lessons-grid,
+  .subjects-grid {
     grid-template-columns: 1fr;
   }
 
@@ -3669,7 +3711,8 @@ html, body {
     font-size: 16px;
   }
 
-  .converter-card, .unit-converter-card {
+  .converter-card,
+  .unit-converter-card {
     padding: 1.25rem 1rem;
     border-radius: var(--radius-lg);
   }
@@ -3764,7 +3807,9 @@ html, body {
   }
 
   /* Input fields minimum font-size 16px to prevent iOS auto-zoom */
-  input, select, textarea {
+  input,
+  select,
+  textarea {
     font-size: 16px !important;
   }
 }
@@ -4183,6 +4228,7 @@ body.theme-dark .timeline-preview-card {
     opacity: 0;
     transform: translateX(8px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -6165,6 +6211,7 @@ body.theme-dark .preview-card-highlight-box {
 .dsa-markdown-content blockquote p {
   margin-bottom: 0.4rem;
 }
+
 .dsa-markdown-content blockquote p:last-child {
   margin-bottom: 0;
 }
@@ -6338,6 +6385,77 @@ mark {
   .topic-nav-btn.next {
     text-align: left;
     align-items: flex-start;
+  }
+}
+
+/* --- Topic Opening Animation (Moves from Clicked Topic Button) --- */
+.topic-open-stage {
+  animation: topicOpenFromButton 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center top;
+  will-change: transform, opacity;
+}
+
+@keyframes topicOpenFromButton {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--topic-origin-x, 0px), var(--topic-origin-y, 18px), 0) scale(0.965);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.topic-launch-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  border-radius: var(--radius-md);
+  background: var(--primary-action-light);
+  border: 1.5px solid var(--primary-action);
+  color: var(--primary-action);
+  box-shadow: 0 12px 32px rgba(16, 185, 129, 0.22);
+  backdrop-filter: blur(8px);
+  animation: topicGhostFly 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.topic-launch-ghost-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes topicGhostFly {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(0, 0, 0) scale(0.98);
+  }
+
+  55% {
+    opacity: 0.78;
+    transform: translate3d(calc(var(--ghost-dx, 0px) * 0.85), calc(var(--ghost-dy, 0px) * 0.85), 0) scale(1.04);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ghost-dx, 0px), var(--ghost-dy, 0px), 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topic-open-stage {
+    animation: none;
+  }
+
+  .topic-launch-ghost {
+    display: none;
   }
 }
 
@@ -6588,4 +6706,3 @@ mark {
     padding: 1.25rem;
   }
 }
-
