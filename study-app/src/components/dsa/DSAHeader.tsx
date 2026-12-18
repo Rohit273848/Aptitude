@@ -103,65 +103,54 @@ export const DSAHeader: React.FC<DSAHeaderProps> = ({
       {/* Fast Section Jump Bar & Expand Toggle */}
       <div className="dsa-quick-jump-bar">
         <div className="jump-links-group">
-          {onOpenTOC && (
-            <button
-              type="button"
-              className="dsa-jump-btn toc-trigger-btn"
-              onClick={onOpenTOC}
-              title="Open Table of Contents Drawer"
-            >
-              <ListTree size={13} color="var(--primary-action)" />
-              <span>Contents</span>
-            </button>
-          )}
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('core-intuition')}
           >
-            💡 Intuition
+            Intuition
           </button>
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('problem-lemonade-change')}
           >
-            🍋 Lemonade Change
+            Lemonade Change
           </button>
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('problem-assign-cookies')}
           >
-            🍪 Assign Cookies
+            Assign Cookies
           </button>
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('problem-jump-game')}
           >
-            🏃 Jump Game
+            Jump Game
           </button>
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('problem-fractional-knapsack')}
           >
-            🎒 Knapsack
+            Knapsack
           </button>
           <button
             type="button"
             className="dsa-jump-btn highlight"
             onClick={() => scrollTo('interactive-visualizer')}
           >
-            🧪 Live Visualizer
+            Dry-Run Visualizer
           </button>
           <button
             type="button"
             className="dsa-jump-btn"
             onClick={() => scrollTo('revision-panel')}
           >
-            🎯 Interview Strategy
+            Interview Strategy
           </button>
         </div>
 

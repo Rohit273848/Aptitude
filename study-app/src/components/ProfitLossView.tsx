@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { profitLossData } from '../data/profitLossContent';
 import { KaTeXMath } from './KaTeXMath';
 import { CollapsibleExample } from './CollapsibleExample';
+import { NotesLayout } from './notes/NotesLayout';
+import { useTopicQuizSync } from '../hooks/useTopicQuizSync';
 import {
   Check,
   Search,
@@ -16,7 +18,8 @@ import {
   Tag,
   Percent,
   Scale,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 
 interface ProfitLossViewProps {
@@ -129,6 +132,14 @@ export const ProfitLossView: React.FC<ProfitLossViewProps> = ({
     return s;
   }, [userAnswers]);
 
+  useTopicQuizSync({
+    fallbackTopicId: 'profit-and-loss',
+    userAnswers,
+    correctCount: score,
+    totalQuestions: profitLossData.quizQuestions.length,
+    isFinished: quizFinished
+  });
+
   const copyFormula = (formulaText: string, id: string) => {
     navigator.clipboard.writeText(formulaText).then(() => {
       setCopyFeedback(id);
@@ -154,32 +165,59 @@ export const ProfitLossView: React.FC<ProfitLossViewProps> = ({
   }, [activeFormulaCat]);
 
   return (
+    <NotesLayout
+      topicId="profit-and-loss"
+      isCompleted={isCompleted}
+      onToggleComplete={onToggleComplete}
+      toolbarLeft={
+        <div className="lesson-search-box">
+          <Search size={13} className="lesson-search-icon" aria-hidden="true" />
+          <input
+            type="search"
+            className="lesson-search-input"
+            placeholder="Filter modules & examples..."
+            value={topicSearch}
+            onChange={e => setTopicSearch(e.target.value)}
+            aria-label="Filter within Profit and Loss notes"
+            style={{ height: '30px', borderRadius: 'var(--radius-xs)' }}
+          />
+          {topicSearch && (
+            <button
+              type="button"
+              onClick={() => setTopicSearch('')}
+              aria-label="Clear filter"
+              style={{ position: 'absolute', right: '0.45rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      }
+      toolbarRight={
+        <button
+          type="button"
+          className="pf-tool-btn"
+          onClick={() => setExpandAll(prev => !prev)}
+        >
+          {expandAll ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          <span>{expandAll ? 'Collapse Solutions' : 'Expand Solutions'}</span>
+        </button>
+      }
+    >
     <div className="lesson-page-container">
-      {/* Lesson Header (Matching TSDView & PercentageView standard layout) */}
+      {/* Lesson Header */}
       <div className="lesson-page-header">
         <div className="lesson-meta-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             <span className="topic-status-pill ready">
               <Check size={12} /> Notes Available &bull; Ready to Study
             </span>
             <span className="lesson-source-tag">Source: Aptitude/Numarical/Profit,Loss&Discount.md</span>
           </div>
-
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={isCompleted}
-              onChange={onToggleComplete}
-              style={{ width: '18px', height: '18px', accentColor: 'var(--primary-action)', cursor: 'pointer' }}
-            />
-            <span>{isCompleted ? 'Marked as Completed ✓' : 'Mark as Completed'}</span>
-          </label>
         </div>
 
-        <h2 style={{ fontSize: '2rem', color: 'var(--text-main)', marginBottom: '0.4rem' }}>
-          {profitLossData.title}
-        </h2>
-        <p style={{ fontSize: '1.02rem', color: 'var(--text-muted)' }}>
+        <h1>{profitLossData.title}</h1>
+        <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', marginTop: '0.45rem' }}>
           {profitLossData.subtitle}
         </p>
       </div>
@@ -822,16 +860,22 @@ export const ProfitLossView: React.FC<ProfitLossViewProps> = ({
         <button
           type="button"
           onClick={onToggleComplete}
-          className="add-notes-btn"
-          style={{
-            backgroundColor: isCompleted ? 'var(--color-key-lime-pie)' : 'var(--primary-action)',
-            color: isCompleted ? 'var(--color-black)' : 'var(--text-on-dark)'
-          }}
+          className={isCompleted ? 'pf-btn-secondary' : 'pf-btn-primary'}
+          style={
+            isCompleted
+              ? {
+                  borderColor: 'var(--status-ready-border)',
+                  background: 'var(--status-ready-bg)',
+                  color: 'var(--status-ready-text)'
+                }
+              : undefined
+          }
         >
-          <CheckCircle size={18} />
-          <span>{isCompleted ? 'Topic Completed ✓' : 'Mark Topic as Completed'}</span>
+          <CheckCircle size={16} />
+          <span>{isCompleted ? 'Topic Completed' : 'Mark Topic as Completed'}</span>
         </button>
       </div>
     </div>
+    </NotesLayout>
   );
 };

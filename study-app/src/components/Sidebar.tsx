@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import { SubjectArea, Topic, TopicGroup } from '../types/syllabus';
-import { getTopicPath } from '../data/seoRoutes';
+import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  GraduationCap,
   ChevronDown,
   ChevronRight,
   Search,
@@ -18,12 +16,15 @@ import {
   Circle,
   Layers,
   AlertCircle,
-  PanelLeftClose,
-  PanelLeftOpen,
   Server,
   Container,
-  Database
+  Database,
+  Compass,
+  Plus
 } from 'lucide-react';
+import { SubjectArea, Topic, TopicGroup } from '../types/syllabus';
+import { getTopicPath } from '../data/seoRoutes';
+import { EDITORIAL_EASE } from './landing/motion';
 
 interface SidebarProps {
   syllabus: SubjectArea[];
@@ -39,8 +40,7 @@ interface SidebarProps {
   onOpenAddNotesGuide?: () => void;
 }
 
-// Icon helper per subject ID
-const getSubjectIcon = (subjectId: string, size = 17) => {
+const getSubjectIcon = (subjectId: string, size = 15) => {
   switch (subjectId) {
     case 'foundation-numerical-ability':
       return <Calculator size={size} aria-hidden="true" />;
@@ -76,18 +76,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   onToggleCollapse,
   isMobileOpen,
-  onCloseMobile
+  onCloseMobile,
+  onOpenAddNotesGuide
 }) => {
+  const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
   const [searchFilter, setSearchFilter] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Expanded subject groups state (all collapsed by default)
   const [expandedSubjects, setExpandedSubjects] = useState<{ [key: string]: boolean }>({});
 
-  // When a topic is selected, automatically expand its parent subject
   useEffect(() => {
     if (!selectedTopicId) return;
-
     for (const subject of syllabus) {
       for (const group of subject.groups) {
         if (group.topics.some(t => t.id === selectedTopicId)) {
@@ -101,7 +101,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [selectedTopicId, syllabus]);
 
-  // Handle escape key to close mobile drawer or clear search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -123,7 +122,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }));
   };
 
-  // Filter syllabus based on search term
   const { filteredSyllabus, totalMatches, isSearching } = useMemo(() => {
     const trimmed = searchFilter.trim().toLowerCase();
     if (!trimmed) {
@@ -135,29 +133,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
 
     let matchCount = 0;
-    const filtered: SubjectArea[] = syllabus.map(subject => {
-      const subjectMatches = subject.title.toLowerCase().includes(trimmed);
+    const filtered: SubjectArea[] = syllabus
+      .map(subject => {
+        const subjectMatches = subject.title.toLowerCase().includes(trimmed);
+        const filteredGroups = subject.groups
+          .map(group => {
+            const groupMatches = group.title.toLowerCase().includes(trimmed);
+            const matchingTopics = group.topics.filter(topic => {
+              const titleMatches = topic.title.toLowerCase().includes(trimmed);
+              const summaryMatches = topic.summary?.toLowerCase().includes(trimmed) || false;
+              return titleMatches || summaryMatches || groupMatches || subjectMatches;
+            });
+            matchCount += matchingTopics.length;
+            return { ...group, topics: matchingTopics };
+          })
+          .filter(group => group.topics.length > 0);
 
-      const filteredGroups = subject.groups.map(group => {
-        const groupMatches = group.title.toLowerCase().includes(trimmed);
-        const matchingTopics = group.topics.filter(topic => {
-          const titleMatches = topic.title.toLowerCase().includes(trimmed);
-          const summaryMatches = topic.summary?.toLowerCase().includes(trimmed) || false;
-          return titleMatches || summaryMatches || groupMatches || subjectMatches;
-        });
-
-        matchCount += matchingTopics.length;
-        return {
-          ...group,
-          topics: matchingTopics
-        };
-      }).filter(group => group.topics.length > 0 || (subjectMatches && group.topics.length > 0));
-
-      return {
-        ...subject,
-        groups: filteredGroups
-      };
-    }).filter(subject => subject.groups.length > 0 || subject.title.toLowerCase().includes(trimmed));
+        return { ...subject, groups: filteredGroups };
+      })
+      .filter(subject => subject.groups.length > 0);
 
     return {
       filteredSyllabus: filtered,
@@ -173,18 +167,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const devopsSubjects = filteredSyllabus.filter(s => s.section === 'DevOps');
   const sqlSubjects = filteredSyllabus.filter(s => s.section === 'SQL');
 
-  const handleSelectTopicWrapper = (topicId: string) => {
-    onSelectTopic(topicId);
-    if (isMobileOpen) {
-      onCloseMobile();
-    }
-  };
+  const isWorkspaceActive =
+    !selectedTopicId &&
+    (location.pathname === '/platform' || location.pathname === '/dashboard');
 
   const handleGoHomeWrapper = () => {
     onGoHome();
-    if (isMobileOpen) {
-      onCloseMobile();
-    }
+    if (isMobileOpen) onCloseMobile();
   };
 
   const handleRailSubjectClick = (subjectId: string) => {
@@ -192,7 +181,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setExpandedSubjects(prev => ({ ...prev, [subjectId]: true }));
   };
 
-  // Render a topic item
   const renderTopicItem = (topic: Topic) => {
     const isSelected = selectedTopicId === topic.id;
     const isDone = completedTopics.includes(topic.id);
@@ -203,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div
           className={`sidebar-topic-item ${isSelected ? 'active' : ''} ${!isReady ? 'not-ready' : ''}`}
           aria-disabled={!isReady}
-          title={!isReady ? 'Notes not available yet' : undefined}
+          title={!isReady ? 'Planned in syllabus (notes not published yet)' : topic.title}
         >
           {isReady ? (
             <Link
@@ -213,58 +201,57 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-current={isSelected ? 'page' : undefined}
               onClick={() => {
                 if (isMobileOpen) onCloseMobile();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                onSelectTopic(topic.id);
               }}
-              style={{ textDecoration: 'none', color: 'inherit' }}
+              style={{ textDecoration: 'none', color: 'inherit', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {topic.title}
             </Link>
           ) : (
-            <span className="sidebar-topic-name" title={topic.title}>
+            <span
+              className="sidebar-topic-name"
+              title={topic.title}
+              style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
               {topic.title}
             </span>
           )}
 
-          <div className="sidebar-topic-meta">
-            <button
-              type="button"
-              className={`sidebar-complete-btn ${isDone ? 'checked' : ''}`}
-              disabled={!isReady}
-              onClick={e => {
-                if (isReady) onToggleCompleteTopic(topic.id, e);
-              }}
-              title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
-              aria-label={isDone ? `Mark ${topic.title} as incomplete` : `Mark ${topic.title} as completed`}
-            >
-              {isDone ? (
-                <CheckCircle2 size={15} color="var(--primary-action)" />
-              ) : (
-                <Circle size={15} color="var(--border-control)" />
-              )}
-            </button>
-          </div>
+          {isReady && (
+            <div className="sidebar-topic-meta">
+              <button
+                type="button"
+                className={`sidebar-complete-btn ${isDone ? 'checked' : ''}`}
+                onClick={e => onToggleCompleteTopic(topic.id, e)}
+                title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
+                aria-label={
+                  isDone ? `Mark ${topic.title} as incomplete` : `Mark ${topic.title} as completed`
+                }
+              >
+                {isDone ? (
+                  <CheckCircle2 size={14} color="var(--status-ready-text)" />
+                ) : (
+                  <Circle size={14} color="var(--text-muted)" />
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </li>
     );
   };
 
-  // Render a topic group
-  const renderGroup = (group: TopicGroup) => {
-    return (
-      <div key={group.id} className="sidebar-group-wrap" style={{ marginBottom: '0.4rem' }}>
-        {group.title !== 'General Overview' && (
-          <div className="sidebar-group-title">
-            {group.title}
-          </div>
-        )}
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {group.topics.map(topic => renderTopicItem(topic))}
-        </ul>
-      </div>
-    );
-  };
+  const renderGroup = (group: TopicGroup) => (
+    <div key={group.id} className="sidebar-group-wrap" style={{ marginBottom: '0.35rem' }}>
+      {group.title !== 'General Overview' && (
+        <div className="sidebar-group-title">{group.title}</div>
+      )}
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {group.topics.map(topic => renderTopicItem(topic))}
+      </ul>
+    </div>
+  );
 
-  // Render a subject accordion item
   const renderSubject = (subject: SubjectArea) => {
     const isExpanded = expandedSubjects[subject.id] || isSearching;
     const readyCount = subject.groups.reduce(
@@ -280,76 +267,89 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => toggleSubject(subject.id)}
           aria-expanded={isExpanded}
         >
-          <div className="sidebar-subject-icon-wrap">
-            {getSubjectIcon(subject.id, 16)}
+          <div className="sidebar-subject-icon-wrap" style={{ color: isExpanded ? 'var(--primary-action)' : 'var(--text-secondary)' }}>
+            {getSubjectIcon(subject.id, 15)}
             <span className="sidebar-subject-title">{subject.title}</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
             {readyCount > 0 && (
               <span className="sidebar-subject-ready-badge" title={`${readyCount} ready topics`}>
-                {readyCount} Ready
+                {readyCount}
               </span>
             )}
             {isExpanded ? (
-              <ChevronDown size={14} color="var(--text-muted)" />
+              <ChevronDown size={13} color="var(--text-muted)" />
             ) : (
-              <ChevronRight size={14} color="var(--text-muted)" />
+              <ChevronRight size={13} color="var(--text-muted)" />
             )}
           </div>
         </button>
 
-        {isExpanded && (
-          <div className="sidebar-subject-content">
-            {subject.groups.length === 0 ? (
-              <div style={{ padding: '0.5rem 0.75rem 0.5rem 1.85rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                <em>No topics listed yet</em>
-              </div>
-            ) : (
-              subject.groups.map(group => renderGroup(group))
-            )}
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {isExpanded && (
+            <motion.div
+              className="sidebar-subject-content"
+              initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
+              style={{ overflow: 'hidden', marginLeft: '0.75rem', paddingLeft: '0.2rem', borderLeft: '1px solid var(--border-subtle)' }}
+            >
+              {subject.groups.length === 0 ? (
+                <div style={{ padding: '0.4rem 0.6rem', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  No topics listed
+                </div>
+              ) : (
+                subject.groups.map(group => renderGroup(group))
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   };
 
-  // Render inner full sidebar navigation content
+  const renderSection = (label: string, badge: string, subjects: SubjectArea[]) => {
+    if (subjects.length === 0) return null;
+    return (
+      <div style={{ marginTop: '0.5rem' }}>
+        <div className="sidebar-section-divider">
+          <span className="sidebar-section-label">{label}</span>
+          <span className="sidebar-section-badge">{badge}</span>
+        </div>
+        <div className="sidebar-section-list">
+          {subjects.map(subject => renderSubject(subject))}
+        </div>
+      </div>
+    );
+  };
+
   const renderTreeContent = (isMobileView: boolean) => (
     <>
-      {/* Top Header Row */}
-      <div className="sidebar-header">
-        <div className="sidebar-title-badge">
-          <GraduationCap size={18} color="var(--primary-action)" />
-          <span>Syllabus Index</span>
-        </div>
+      {/* Mobile Drawer Header Only (Desktop toggle lives cleanly in Top Navbar) */}
+      {isMobileView && (
+        <div className="sidebar-header">
+          <div className="sidebar-title-badge">
+            <span>Curriculum Index</span>
+          </div>
 
-        {!isMobileView ? (
           <button
             type="button"
-            className="sidebar-collapse-toggle-btn desktop-only"
-            onClick={onToggleCollapse}
-            title="Collapse sidebar (Ctrl+\)"
-            aria-label="Collapse sidebar navigation"
-          >
-            <PanelLeftClose size={15} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="sidebar-collapse-toggle-btn mobile-only"
+            className="pf-icon-btn mobile-only"
             onClick={onCloseMobile}
             title="Close navigation drawer"
             aria-label="Close navigation drawer"
+            style={{ width: '28px', height: '28px' }}
           >
             <X size={15} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Quick Search Filter Box */}
-      <div className="sidebar-search-box">
-        <Search size={14} className="sidebar-search-icon" aria-hidden="true" />
+      {/* Quick Filter */}
+      <div className="sidebar-search-box" style={{ margin: '0.1rem 0' }}>
+        <Search size={13} className="sidebar-search-icon" aria-hidden="true" />
         <input
           ref={!isMobileView ? searchInputRef : undefined}
           type="search"
@@ -366,14 +366,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setSearchFilter('')}
             aria-label="Clear filter"
           >
-            <X size={13} />
+            <X size={12} />
           </button>
         )}
       </div>
 
       {isSearching && (
-        <div className="sidebar-search-meta" aria-live="polite">
-          <span>Found {totalMatches} {totalMatches === 1 ? 'topic' : 'topics'}</span>
+        <div className="sidebar-search-meta" aria-live="polite" style={{ padding: '0.1rem 0.25rem' }}>
+          <span>
+            {totalMatches} {totalMatches === 1 ? 'topic' : 'topics'}
+          </span>
           <button
             type="button"
             className="sidebar-search-reset-link"
@@ -384,30 +386,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      {/* Dashboard Link Row */}
-      <div className="sidebar-home-link-row">
+      {/* Primary Workspace & Landing Links */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
         <Link
           to="/platform"
-          className={`sidebar-dashboard-nav-btn ${!selectedTopicId ? 'active' : ''}`}
+          className={`sidebar-dashboard-nav-btn ${isWorkspaceActive ? 'active' : ''}`}
           onClick={handleGoHomeWrapper}
           style={{ textDecoration: 'none' }}
         >
-          <Layers size={16} />
-          <span>Syllabus Overview</span>
+          <Layers size={15} />
+          <span>Dashboard</span>
+        </Link>
+
+        <Link
+          to="/"
+          className="sidebar-dashboard-nav-btn"
+          onClick={() => {
+            if (isMobileOpen) onCloseMobile();
+          }}
+          style={{ textDecoration: 'none' }}
+        >
+          <Compass size={15} />
+          <span>Platform Overview</span>
         </Link>
       </div>
 
-      {/* Independently Scrollable Navigation Area */}
-      <div className="sidebar-scroll-area">
+      {/* Curriculum Hierarchy */}
+      <div className="sidebar-scroll-area" style={{ padding: '0.1rem 0.05rem 0.5rem' }}>
         {isSearching && totalMatches === 0 ? (
-          <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)' }}>
-            <AlertCircle size={28} style={{ margin: '0 auto 0.5rem', color: 'var(--secondary-accent)' }} />
-            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>No topics found</div>
-            <div style={{ fontSize: '0.78rem', marginTop: '0.25rem' }}>No matches for "{searchFilter}"</div>
+          <div style={{ textAlign: 'center', padding: '1.75rem 0.75rem', color: 'var(--text-muted)' }}>
+            <AlertCircle size={22} style={{ margin: '0 auto 0.45rem', color: 'var(--text-muted)' }} />
+            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
+              No topics matched
+            </div>
             <button
               type="button"
-              className="add-notes-btn"
-              style={{ marginTop: '0.85rem', fontSize: '0.78rem', padding: '0.45rem 0.85rem' }}
+              className="pf-btn-secondary"
+              style={{ marginTop: '0.75rem', height: '30px', fontSize: '0.76rem' }}
               onClick={() => setSearchFilter('')}
             >
               Reset Filter
@@ -415,80 +430,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         ) : (
           <>
-            {/* Foundation Section Heading */}
-            <div className="sidebar-section-divider">
-              <span className="sidebar-section-label">Foundation Section</span>
-              <span className="sidebar-section-badge">Easy–Med</span>
-            </div>
-            <div className="sidebar-section-list">
-              {foundationSubjects.map(subject => renderSubject(subject))}
-            </div>
-
-            {/* Advance Section Heading */}
-            {advanceSubjects.length > 0 && (
-              <>
-                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
-                  <span className="sidebar-section-label">Advance Section</span>
-                  <span className="sidebar-section-badge advance">Hard</span>
-                </div>
-                <div className="sidebar-section-list">
-                  {advanceSubjects.map(subject => renderSubject(subject))}
-                </div>
-              </>
-            )}
-
-            {/* Data Structures & Algorithms (DSA) Section Heading */}
-            {dsaSubjects.length > 0 && (
-              <>
-                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
-                  <span className="sidebar-section-label">DSA & Coding Section</span>
-                  <span className="sidebar-section-badge dsa">Core</span>
-                </div>
-                <div className="sidebar-section-list">
-                  {dsaSubjects.map(subject => renderSubject(subject))}
-                </div>
-              </>
-            )}
-
-            {/* System Design (HLD) Section Heading */}
-            {systemDesignSubjects.length > 0 && (
-              <>
-                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
-                  <span className="sidebar-section-label">System Design (HLD) Section</span>
-                  <span className="sidebar-section-badge hld">HLD</span>
-                </div>
-                <div className="sidebar-section-list">
-                  {systemDesignSubjects.map(subject => renderSubject(subject))}
-                </div>
-              </>
-            )}
-
-            {/* DevOps & Containers Section Heading */}
-            {devopsSubjects.length > 0 && (
-              <>
-                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
-                  <span className="sidebar-section-label">DevOps &amp; Containers</span>
-                  <span className="sidebar-section-badge devops">DevOps</span>
-                </div>
-                <div className="sidebar-section-list">
-                  {devopsSubjects.map(subject => renderSubject(subject))}
-                </div>
-              </>
-            )}
-
-            {/* SQL & Databases Section Heading */}
-            {sqlSubjects.length > 0 && (
-              <>
-                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
-                  <span className="sidebar-section-label">SQL &amp; Databases</span>
-                  <span className="sidebar-section-badge sql">SQL</span>
-                </div>
-                <div className="sidebar-section-list">
-                  {sqlSubjects.map(subject => renderSubject(subject))}
-                </div>
-              </>
-            )}
+            {renderSection('Foundation', 'Core', foundationSubjects)}
+            {renderSection('Advanced Aptitude', 'Hard', advanceSubjects)}
+            {renderSection('DSA', 'Coding', dsaSubjects)}
+            {renderSection('System Design', 'HLD', systemDesignSubjects)}
+            {renderSection('DevOps', 'Runtime', devopsSubjects)}
+            {renderSection('SQL & Databases', 'Planned', sqlSubjects)}
           </>
+        )}
+      </div>
+
+      {/* Footer Utility Bar */}
+      <div className="sidebar-footer-bar">
+        {onOpenAddNotesGuide && (
+          <button
+            type="button"
+            className="pf-tool-btn"
+            onClick={() => {
+              onOpenAddNotesGuide();
+              if (isMobileOpen) onCloseMobile();
+            }}
+            style={{ width: '100%', justifyContent: 'space-between', height: '32px' }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Plus size={13} />
+              <span>Contribution Guide</span>
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+              MD
+            </span>
+          </button>
         )}
       </div>
     </>
@@ -496,7 +467,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Drawer Backdrop */}
+      {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
           className="sidebar-backdrop mobile-only"
@@ -505,33 +476,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
 
-      {/* Desktop View: Either Collapsed Rail OR Full Tree */}
+      {/* Desktop View: Collapsed Rail OR Full Tree */}
       {isCollapsed ? (
-        <aside className="app-sidebar collapsed desktop-only" aria-label="Collapsed Syllabus Navigation Rail">
-          <div className="sidebar-rail-header">
-            <button
-              type="button"
-              className="sidebar-rail-expand-btn"
-              onClick={onToggleCollapse}
-              title="Expand sidebar (Ctrl+\)"
-              aria-label="Expand sidebar navigation"
-            >
-              <PanelLeftOpen size={16} />
-            </button>
-          </div>
-
+        <aside className="app-sidebar collapsed desktop-only" aria-label="Collapsed Navigation Rail">
           <div className="sidebar-rail-scroll">
             <button
               type="button"
-              className={`sidebar-rail-btn ${!selectedTopicId ? 'active' : ''}`}
+              className={`sidebar-rail-btn ${isWorkspaceActive ? 'active' : ''}`}
               onClick={handleGoHomeWrapper}
-              title="Syllabus Dashboard Overview"
-              aria-label="Syllabus Dashboard Overview"
+              title="Dashboard"
+              aria-label="Dashboard"
             >
-              <Layers size={18} />
+              <Layers size={16} />
             </button>
 
-            <div style={{ width: '28px', height: '1px', background: 'var(--border-subtle)', margin: '0.35rem 0' }} />
+            <div style={{ width: '24px', height: '1px', background: 'var(--border-subtle)', margin: '0.2rem 0' }} />
 
             {syllabus.map(subject => {
               const hasReady = subject.groups.some(g => g.topics.some(t => t.status === 'ready'));
@@ -544,17 +503,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   title={`${subject.title} (${subject.section})`}
                   aria-label={`Open ${subject.title}`}
                 >
-                  {getSubjectIcon(subject.id, 18)}
+                  {getSubjectIcon(subject.id, 16)}
                   {hasReady && (
                     <span
                       style={{
                         position: 'absolute',
-                        top: '6px',
-                        right: '6px',
-                        width: '6px',
-                        height: '6px',
+                        top: '7px',
+                        right: '7px',
+                        width: '5px',
+                        height: '5px',
                         borderRadius: '50%',
-                        background: 'var(--primary-action)'
+                        background: 'var(--status-ready-text)'
                       }}
                     />
                   )}
@@ -569,7 +528,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </aside>
       )}
 
-      {/* Mobile Off-Canvas Drawer (ALWAYS available on mobile/tablet when isMobileOpen is true) */}
+      {/* Mobile Slide-In Drawer */}
       <aside
         className={`app-sidebar mobile-only ${isMobileOpen ? 'mobile-open' : ''}`}
         aria-label="Mobile Syllabus Navigation Drawer"

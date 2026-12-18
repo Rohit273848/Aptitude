@@ -1,14 +1,25 @@
-import React, { useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Search,
-  Menu,
-  GraduationCap,
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
-  X,
+  Home,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
   Sun,
-  Moon
+  X
 } from 'lucide-react';
+import { BreadcrumbItem } from '../types/syllabus';
+import { getAllTopics } from '../data/syllabusData';
+import { getTopicPath } from '../data/seoRoutes';
+import { Breadcrumbs } from './Breadcrumbs';
+import { EDITORIAL_EASE } from './landing/motion';
 
 interface HeaderProps {
   onGoHome: () => void;
@@ -22,6 +33,9 @@ interface HeaderProps {
   isSidebarCollapsed?: boolean;
   theme?: 'light' | 'dark';
   onToggleTheme?: (e?: React.MouseEvent<HTMLButtonElement>) => void;
+  breadcrumbItems?: BreadcrumbItem[];
+  onBreadcrumbNavigate?: (type: 'home' | 'subject' | 'topic', id?: string) => void;
+  onOpenAddNotesGuide?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -32,185 +46,357 @@ export const Header: React.FC<HeaderProps> = ({
   onSearchChange,
   onToggleMobileSidebar,
   isMobileSidebarOpen,
-  theme = 'light',
-  onToggleTheme
+  onToggleCollapse,
+  isSidebarCollapsed,
+  theme = 'dark',
+  onToggleTheme,
+  breadcrumbItems = [],
+  onBreadcrumbNavigate,
+  onOpenAddNotesGuide
 }) => {
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
 
-  // Global keyboard shortcut ('/' or 'Cmd/Ctrl + K' to focus search)
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [modalQuery, setModalQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const modalInputRef = useRef<HTMLInputElement>(null);
+
+  const allTopics = useMemo(() => getAllTopics(), []);
+
+  const modalResults = useMemo(() => {
+    const q = modalQuery.trim().toLowerCase();
+    if (!q) {
+      return allTopics.filter(t => t.topic.status === 'ready').slice(0, 12);
+    }
+    return allTopics
+      .filter(({ topic, group, subject }) => {
+        return (
+          topic.title.toLowerCase().includes(q) ||
+          group.title.toLowerCase().includes(q) ||
+          subject.title.toLowerCase().includes(q) ||
+          subject.section.toLowerCase().includes(q) ||
+          (topic.summary?.toLowerCase().includes(q) ?? false)
+        );
+      })
+      .slice(0, 18);
+  }, [allTopics, modalQuery]);
+
+  // Global keyboard shortcuts: '/' or 'Cmd/Ctrl + K' opens search, 'Escape' closes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const isInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
 
-      if ((e.key === '/' && !isInput) || ((e.metaKey || e.ctrlKey) && e.key === 'k')) {
+      if ((e.key === '/' && !isInput) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        setIsSearchOpen(true);
+        setActiveIndex(0);
+      } else if (e.key === 'Escape' && isSearchOpen) {
+        e.preventDefault();
+        setIsSearchOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isSearchOpen]);
 
-  const progressPercent = Math.min(
-    100,
-    Math.round((completedCount / Math.max(1, totalAvailable)) * 100)
-  );
+  useEffect(() => {
+    if (isSearchOpen) {
+      const id = window.setTimeout(() => modalInputRef.current?.focus(), 20);
+      return () => window.clearTimeout(id);
+    }
+  }, [isSearchOpen]);
+
+  const handleOpenTopicResult = (topicId: string, isReady: boolean) => {
+    if (!isReady) return;
+    const path = getTopicPath(topicId);
+    setIsSearchOpen(false);
+    setModalQuery('');
+    onSearchChange('');
+    navigate(path);
+  };
+
+  const handleModalKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (modalResults.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex(prev => (prev + 1) % modalResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex(prev => (prev - 1 + modalResults.length) % modalResults.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = modalResults[activeIndex];
+      if (chosen && chosen.topic.status === 'ready') {
+        handleOpenTopicResult(chosen.topic.id, true);
+      }
+    }
+  };
 
   return (
-    <header className="site-header" role="banner">
-      <div className="header-inner">
-        {/* Left Section: Mobile Drawer Toggle & Brand */}
-        <div className="header-brand-group">
-          {onToggleMobileSidebar && (
+    <>
+      <header className="site-header" role="banner">
+        <div className="header-inner">
+          {/* Left: Mobile Drawer Toggle, Collapse Button, Brand, Breadcrumbs */}
+          <div className="pf-header-left">
+            {onToggleMobileSidebar && (
+              <button
+                type="button"
+                className="pf-icon-btn mobile-only"
+                onClick={onToggleMobileSidebar}
+                aria-label={isMobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={isMobileSidebarOpen}
+                title="Navigation menu"
+              >
+                <Menu size={17} />
+              </button>
+            )}
+
+            {onToggleCollapse && (
+              <button
+                type="button"
+                className="pf-icon-btn desktop-only"
+                onClick={onToggleCollapse}
+                aria-label={isSidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+                title={isSidebarCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+              >
+                {isSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+              </button>
+            )}
+
+            <Link
+              to="/"
+              className="pf-header-brand"
+              onClick={() => onSearchChange('')}
+              aria-label="Return to ReadyForPlac Landing Page"
+              title="ReadyForPlac Home"
+            >
+              <span className="pf-brand-mark" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M8 1.5L14 4.8V11.2L8 14.5L2 11.2V4.8L8 1.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                  <circle cx="8" cy="8" r="2" fill="var(--primary-action)" />
+                </svg>
+              </span>
+              <span>ReadyForPlac</span>
+            </Link>
+
+            {breadcrumbItems.length > 0 && onBreadcrumbNavigate && (
+              <>
+                <span className="pf-header-divider" aria-hidden="true" />
+                <div className="pf-header-breadcrumb-wrap">
+                  <Breadcrumbs items={breadcrumbItems} onNavigate={onBreadcrumbNavigate} />
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Right: Command Search, Real Progress Telemetry, Guide, Theme Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
             <button
               type="button"
-              className="header-icon-action-btn mobile-only"
-              onClick={onToggleMobileSidebar}
-              aria-label={isMobileSidebarOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
-              aria-expanded={isMobileSidebarOpen}
-              title="Toggle mobile navigation"
+              className="pf-header-search-trigger desktop-only"
+              onClick={() => {
+                setModalQuery(searchQuery);
+                setIsSearchOpen(true);
+                setActiveIndex(0);
+              }}
+              aria-label="Search domains, subjects, and topics (Ctrl+K)"
             >
-              <Menu size={18} strokeWidth={2.2} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Search size={14} aria-hidden="true" />
+                <span>Search syllabus...</span>
+              </span>
+              <kbd className="pf-kbd-pill">Ctrl K</kbd>
             </button>
-          )}
 
-          <Link
-            to="/"
-            className="brand-button"
-            onClick={() => onSearchChange('')}
-            aria-label="Return to ReadyForPlac Home"
-            title="ReadyForPlac Home"
-            style={{ textDecoration: 'none' }}
-          >
-            <div className="brand-logo-emblem" aria-hidden="true">
-              <GraduationCap size={20} strokeWidth={2.3} />
-            </div>
-            <div className="brand-text-group">
-              <div className="brand-title-row">
-                <span className="brand-title-main">ReadyForPlac</span>
-                <span className="brand-status-tag">
-                  <span className="status-dot-pulse" aria-hidden="true" />
-                  Placement Hub
+            <button
+              type="button"
+              className="pf-icon-btn mobile-only"
+              onClick={() => {
+                setModalQuery(searchQuery);
+                setIsSearchOpen(true);
+                setActiveIndex(0);
+              }}
+              aria-label="Search syllabus"
+              title="Search syllabus"
+            >
+              <Search size={16} />
+            </button>
+
+            {completedCount > 0 && (
+              <div
+                className="pf-progress-pill desktop-only"
+                title={`${completedCount} of ${totalAvailable} live modules completed`}
+              >
+                <CheckCircle2 size={13} color="var(--status-ready-text)" aria-hidden="true" />
+                <span>
+                  {completedCount}/{totalAvailable}
                 </span>
               </div>
-              <div className="brand-subtext desktop-only">
-                Aptitude &bull; DSA &bull; System Design &bull; DevOps
-              </div>
-            </div>
-          </Link>
-        </div>
+            )}
 
-        {/* Center: Command-Style Search Bar (Desktop / Tablet) */}
-        <div className="header-search-box desktop-search desktop-only">
-          <label htmlFor="header-global-search" className="visually-hidden">
-            Search syllabus topics, formulas, and shortcuts
-          </label>
-          <Search size={15} className="search-icon-left" aria-hidden="true" />
-          <input
-            ref={searchInputRef}
-            id="header-global-search"
-            type="search"
-            className="header-search-input"
-            placeholder="Search topics, formulas, shortcuts... (Ctrl+K)"
-            value={searchQuery}
-            onChange={e => onSearchChange(e.target.value)}
-            aria-label="Search syllabus topics and available notes"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search query"
+            <Link
+              to="/platform"
+              onClick={onGoHome}
+              className="pf-icon-btn"
+              title="Learning Workspace"
+              aria-label="Go to Learning Workspace"
+              style={{ textDecoration: 'none' }}
             >
-              <X size={14} />
-            </button>
-          ) : (
-            <span className="search-kbd-hint desktop-only" title="Press Ctrl+K or / to search">
-              <kbd>Ctrl+K</kbd>
-            </span>
-          )}
-        </div>
+              <Home size={15} />
+            </Link>
 
-        {/* Right Section: Progress Indicator & Theme Toggle */}
-        <div className="header-nav-actions">
-          {/* Sleek Progress Indicator Card (Desktop) */}
-          <div
-            className="header-progress-widget desktop-only"
-            title={`${completedCount} of ${totalAvailable} ready topics completed (${progressPercent}%)`}
+            {onOpenAddNotesGuide && (
+              <button
+                type="button"
+                className="pf-icon-btn desktop-only"
+                onClick={onOpenAddNotesGuide}
+                title="How to Add Study Notes"
+                aria-label="How to Add Study Notes"
+              >
+                <Plus size={16} />
+              </button>
+            )}
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="pf-icon-btn theme-toggle-btn"
+                onClick={onToggleTheme}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} reading theme`}
+                title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} reading theme`}
+              >
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Command Search Palette Modal */}
+      <AnimatePresence>
+        {isSearchOpen && (
+          <motion.div
+            className="pf-cmd-backdrop"
+            onClick={() => setIsSearchOpen(false)}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
           >
-            <div className="progress-widget-icon" aria-hidden="true">
-              <CheckCircle2 size={15} color="var(--primary-action)" />
-            </div>
-            <div className="progress-widget-info">
-              <div className="progress-widget-stats">
-                <span className="progress-widget-count">{completedCount}/{totalAvailable}</span>
-                <span className="progress-widget-pct">{progressPercent}%</span>
-              </div>
-              <div className="progress-widget-track" aria-hidden="true">
-                <div
-                  className="progress-widget-fill"
-                  style={{ width: `${progressPercent}%` }}
+            <motion.div
+              className="pf-cmd-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Search syllabus and notes"
+              onClick={e => e.stopPropagation()}
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.99 }}
+              transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
+            >
+              <div className="pf-cmd-input-row">
+                <Search size={16} color="var(--text-muted)" aria-hidden="true" />
+                <input
+                  ref={modalInputRef}
+                  type="search"
+                  className="pf-cmd-input"
+                  placeholder="Search topics, domains, formulas, DSA, System Design, SQL..."
+                  value={modalQuery}
+                  onChange={e => {
+                    setModalQuery(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onKeyDown={handleModalKeyDown}
+                  aria-label="Search topics"
                 />
+                {modalQuery && (
+                  <button
+                    type="button"
+                    className="pf-icon-btn"
+                    onClick={() => setModalQuery('')}
+                    aria-label="Clear query"
+                    style={{ width: '26px', height: '26px' }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="pf-kbd-pill"
+                  onClick={() => setIsSearchOpen(false)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  ESC
+                </button>
               </div>
-            </div>
-          </div>
 
-          {/* Compact Progress Badge for Tablet Screens */}
-          <div
-            className="header-tablet-progress tablet-only"
-            title={`${completedCount} of ${totalAvailable} completed (${progressPercent}%)`}
-          >
-            <CheckCircle2 size={13} color="var(--primary-action)" />
-            <span>{progressPercent}%</span>
-          </div>
+              <div className="pf-cmd-results" role="listbox" aria-label="Matching topics">
+                {modalResults.length === 0 ? (
+                  <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+                    No syllabus topics matched "{modalQuery}".
+                  </div>
+                ) : (
+                  modalResults.map(({ topic, group, subject }, idx) => {
+                    const isReady = topic.status === 'ready';
+                    const isSelected = idx === activeIndex;
+                    return (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        aria-disabled={!isReady}
+                        className={`pf-cmd-item ${isSelected ? 'is-active' : ''} ${!isReady ? 'is-disabled' : ''}`}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => handleOpenTopicResult(topic.id, isReady)}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.15rem' }}>
+                            <BookOpen size={13} color={isReady ? 'var(--primary-action)' : 'var(--text-muted)'} />
+                            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                              {topic.title}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            {subject.section} · {subject.title} · {group.title}
+                          </div>
+                        </div>
 
-          {/* Theme Toggle (Sun/Moon) */}
-          {onToggleTheme && (
-            <button
-              type="button"
-              className="theme-toggle-btn"
-              onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            >
-              {theme === 'dark' ? (
-                <Sun size={17} color="#FB923C" />
-              ) : (
-                <Moon size={17} color="#727B83" />
-              )}
-            </button>
-          )}
-        </div>
-      </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                          <span
+                            className={`topic-status-pill ${isReady ? 'ready' : 'needed'}`}
+                            style={{ fontSize: '0.68rem', padding: '0.14rem 0.45rem' }}
+                          >
+                            {isReady ? 'Ready' : 'Planned'}
+                          </span>
+                          {isReady && <ArrowRight size={13} color="var(--text-muted)" />}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
 
-      {/* Mobile Search Row (Full width underneath on mobile screens) */}
-      <div className="header-mobile-search-bar mobile-only" style={{ padding: '0.5rem 1rem 0.75rem' }}>
-        <div className="header-search-box mobile-search-box" style={{ width: '100%', maxWidth: 'none' }}>
-          <Search size={14} className="search-icon-left" aria-hidden="true" />
-          <input
-            type="search"
-            className="header-search-input"
-            placeholder="Search syllabus & notes..."
-            value={searchQuery}
-            onChange={e => onSearchChange(e.target.value)}
-            aria-label="Search syllabus topics and available notes"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-      </div>
-    </header>
+              <div className="pf-cmd-footer">
+                <span>↑↓ Navigate · Enter Open · Esc Close</span>
+                <span>{modalResults.length} shown</span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 };

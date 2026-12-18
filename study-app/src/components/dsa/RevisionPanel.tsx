@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { KaTeXMath } from '../KaTeXMath';
 import { CodeBlock } from './CodeBlock';
 import {
@@ -136,20 +137,29 @@ export const RevisionPanel: React.FC = () => {
             </button>
           </div>
 
-          {openHomework.hw1 && (
-            <div className="homework-drawer-body">
-              <p>
-                <strong>Problem Statement:</strong> Return the minimum number of jumps to reach index <KaTeXMath math="N - 1" />. You can always assume the last index is reachable.
-              </p>
-              <div className="hw-steps-list">
-                <p>1. Track <code>jumps = 0</code>, <code>currentEnd = 0</code>, and <code>farthest = 0</code>.</p>
-                <p>2. Loop from <KaTeXMath math="i = 0" /> to <KaTeXMath math="N - 2" /> (stop before the last index).</p>
-                <p>3. Update <code>farthest = Math.max(farthest, i + nums[i])</code>.</p>
-                <p>4. When <KaTeXMath math="i == \text{currentEnd}" />, increment jumps and set <code>currentEnd = farthest</code>.</p>
-              </div>
-              <CodeBlock code={jumpGame2Code} language="java" title="Jump Game II (O(N) Time, O(1) Space)" />
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {openHomework.hw1 && (
+              <motion.div
+                className="homework-drawer-body"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                style={{ overflow: 'hidden' }}
+              >
+                <p>
+                  <strong>Problem Statement:</strong> Return the minimum number of jumps to reach index <KaTeXMath math="N - 1" />. You can always assume the last index is reachable.
+                </p>
+                <div className="hw-steps-list">
+                  <p>1. Track <code>jumps = 0</code>, <code>currentEnd = 0</code>, and <code>farthest = 0</code>.</p>
+                  <p>2. Loop from <KaTeXMath math="i = 0" /> to <KaTeXMath math="N - 2" /> (stop before the last index).</p>
+                  <p>3. Update <code>farthest = Math.max(farthest, i + nums[i])</code>.</p>
+                  <p>4. When <KaTeXMath math="i == \text{currentEnd}" />, increment jumps and set <code>currentEnd = farthest</code>.</p>
+                </div>
+                <CodeBlock code={jumpGame2Code} language="java" title="Jump Game II (O(N) Time, O(1) Space)" />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* HW 2 */}
@@ -167,18 +177,27 @@ export const RevisionPanel: React.FC = () => {
             </button>
           </div>
 
-          {openHomework.hw2 && (
-            <div className="homework-drawer-body">
-              <p>
-                <strong>Problem Statement:</strong> Given gas and cost arrays along a circle, find the starting station index to complete the clockwise circuit, or return -1.
-              </p>
-              <div className="hw-steps-list">
-                <p>1. If <KaTeXMath math="\sum \text{gas} < \sum \text{cost}" />, completing the circuit is impossible &rarr; return -1.</p>
-                <p>2. Greedily track <code>currentTank</code>. Whenever <code>currentTank &lt; 0</code>, the current station (and all previous stations) cannot be the starting point! Reset <code>start = i + 1</code> and <code>currentTank = 0</code>.</p>
-              </div>
-              <CodeBlock code={gasStationCode} language="java" title="Gas Station (O(N) Time, O(1) Space)" />
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {openHomework.hw2 && (
+              <motion.div
+                className="homework-drawer-body"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                style={{ overflow: 'hidden' }}
+              >
+                <p>
+                  <strong>Problem Statement:</strong> Given gas and cost arrays along a circle, find the starting station index to complete the clockwise circuit, or return -1.
+                </p>
+                <div className="hw-steps-list">
+                  <p>1. If <KaTeXMath math="\sum \text{gas} < \sum \text{cost}" />, completing the circuit is impossible &rarr; return -1.</p>
+                  <p>2. Greedily track <code>currentTank</code>. Whenever <code>currentTank &lt; 0</code>, the current station (and all previous stations) cannot be the starting point! Reset <code>start = i + 1</code> and <code>currentTank = 0</code>.</p>
+                </div>
+                <CodeBlock code={gasStationCode} language="java" title="Gas Station (O(N) Time, O(1) Space)" />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 

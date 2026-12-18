@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ListTree,
   Search,
@@ -57,8 +58,6 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const filteredItems = items.filter(item => {
     if (filterQuery.trim()) {
       return item.title.toLowerCase().includes(filterQuery.toLowerCase());
@@ -73,16 +72,30 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
   const hasSubsections = items.some(item => item.level > 2);
 
   return (
-    <div className="dsa-toc-drawer-wrapper">
-      {/* Dimmed backdrop overlay */}
-      <div
-        className="dsa-toc-backdrop"
-        onClick={onClose}
-        aria-label="Close Table of Contents overlay"
-      />
+    <AnimatePresence>
+      {isOpen && (
+        <div className="dsa-toc-drawer-wrapper">
+          {/* Dimmed backdrop overlay */}
+          <motion.div
+            className="dsa-toc-backdrop"
+            onClick={onClose}
+            aria-label="Close Table of Contents overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          />
 
-      {/* Slide-out Drawer Panel */}
-      <aside className="dsa-toc-drawer-panel" role="dialog" aria-modal="true">
+          {/* Slide-out Drawer Panel */}
+          <motion.aside
+            className="dsa-toc-drawer-panel"
+            role="dialog"
+            aria-modal="true"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
         <div className="dsa-toc-header">
           <div className="dsa-toc-title">
             <ListTree size={18} color="var(--primary-action)" />
@@ -170,7 +183,9 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
             <span>Back to Top of Page</span>
           </button>
         </div>
-      </aside>
-    </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
   );
 };

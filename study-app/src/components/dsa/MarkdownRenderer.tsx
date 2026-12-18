@@ -214,7 +214,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   // Watch data-theme changes so Mermaid diagrams re-render cleanly on theme toggle
   useEffect(() => {
     const observer = new MutationObserver(() => {
-      const current = document.documentElement.getAttribute('data-theme') || 'light';
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
       setThemeAttr(current);
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -235,10 +235,20 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       const uniqueId = `mermaid-svg-${Date.now()}-${index}-${Math.random().toString(36).substring(2, 7)}`;
 
       try {
-        const isDark = themeAttr === 'dark';
+        const isDark = themeAttr !== 'light';
         mermaid.initialize({
           startOnLoad: false,
           theme: isDark ? 'dark' : 'neutral',
+          themeVariables: isDark
+            ? {
+                primaryColor: '#18181B',
+                primaryTextColor: '#F5F5F5',
+                primaryBorderColor: '#3F3F46',
+                lineColor: '#8B5CF6',
+                secondaryColor: '#121214',
+                tertiaryColor: '#151515'
+              }
+            : undefined,
           securityLevel: 'loose',
           fontFamily: 'Inter, system-ui, -apple-system, sans-serif'
         });

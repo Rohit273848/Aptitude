@@ -46,12 +46,12 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 
       // Keywords
       if (
-        /^(public|private|protected|class|static|void|int|double|boolean|String|char|long|float|return|if|else|for|while|break|continue|new|import|package|def|def|true|false|null)$/.test(
+        /^(public|private|protected|class|static|void|int|double|boolean|String|char|long|float|return|if|else|for|while|break|continue|new|import|package|def|true|false|null)$/.test(
           token
         )
       ) {
         return (
-          <span key={idx} style={{ color: 'var(--primary-action)', fontWeight: 650 }}>
+          <span key={idx} style={{ color: '#C4B5FD', fontWeight: 600 }}>
             {token}
           </span>
         );
@@ -60,7 +60,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       // String literals
       if (/^["'].*["']$/.test(token)) {
         return (
-          <span key={idx} style={{ color: 'var(--secondary-accent)' }}>
+          <span key={idx} style={{ color: '#86EFAC' }}>
             {token}
           </span>
         );
@@ -69,7 +69,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       // Numbers
       if (/^\d+(\.\d+)?$/.test(token)) {
         return (
-          <span key={idx} style={{ color: '#3B82F6', fontWeight: 600 }}>
+          <span key={idx} style={{ color: '#93C5FD', fontWeight: 500 }}>
             {token}
           </span>
         );

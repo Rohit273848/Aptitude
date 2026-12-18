@@ -1,26 +1,18 @@
-import React, { useState } from 'react';
-import { getSystemDesignTopicById, SystemDesignTopicData } from '../../data/systemDesignRegistry';
+import React, { useState, useCallback } from 'react';
+import { getSystemDesignTopicById } from '../../data/systemDesignRegistry';
 import { MarkdownRenderer } from '../../components/dsa/MarkdownRenderer';
-import { KaTeXMath } from '../../components/KaTeXMath';
+import { TOCItem } from '../../components/dsa/TableOfContents';
+import { NotesLayout } from '../../components/notes/NotesLayout';
 import {
   Server,
   Layers,
-  Database,
   Zap,
-  Cpu,
-  Activity,
-  ShieldAlert,
-  ArrowRight,
-  CheckCircle2,
-  Circle,
   FileText,
   Copy,
   Check,
-  Sparkles,
   Clock,
   Compass,
-  Scale,
-  GitBranch
+  Scale
 } from 'lucide-react';
 
 interface SystemDesignNotesPageProps {
@@ -39,6 +31,11 @@ export const SystemDesignNotesPage: React.FC<SystemDesignNotesPageProps> = ({
   const topic = getSystemDesignTopicById(topicId);
   const [viewMode, setViewMode] = useState<'architecture' | 'markdown'>('markdown');
   const [copied, setCopied] = useState(false);
+  const [tocItems, setTocItems] = useState<TOCItem[]>([]);
+
+  const handleTOCParsed = useCallback((items: TOCItem[]) => {
+    setTocItems(items);
+  }, []);
 
   // Dynamic capacity estimator state for interactive practice
   const [dauMillions, setDauMillions] = useState<number>(100);
@@ -137,10 +134,42 @@ flowchart TD
   };
 
   return (
-    <div className="lesson-page-container" style={{ maxWidth: '1120px', margin: '0 auto', paddingBottom: '4rem' }}>
+    <NotesLayout
+      topicId={topic.id}
+      tocItems={viewMode === 'markdown' ? tocItems : undefined}
+      isCompleted={isCompleted}
+      onToggleComplete={onToggleComplete}
+      toolbarLeft={
+        <>
+          <button
+            type="button"
+            className={`pf-tool-btn ${viewMode === 'markdown' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('markdown')}
+          >
+            <FileText size={13} />
+            <span>Study Notes {hasNotes ? '' : '(Template)'}</span>
+          </button>
+          <button
+            type="button"
+            className={`pf-tool-btn ${viewMode === 'architecture' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('architecture')}
+          >
+            <Layers size={13} />
+            <span>Blueprint &amp; Estimator</span>
+          </button>
+        </>
+      }
+      toolbarRight={
+        <button type="button" className="pf-tool-btn" onClick={copyMarkdown} title="Copy markdown content">
+          {copied ? <Check size={13} color="var(--status-ready-text)" /> : <Copy size={13} />}
+          <span>{copied ? 'Copied' : 'Copy MD'}</span>
+        </button>
+      }
+    >
+    <div className="lesson-page-container" style={{ paddingBottom: '2rem' }}>
       {/* Header Banner */}
-      <div className="lesson-page-header" style={{ marginBottom: '1.75rem' }}>
-        <div className="lesson-meta-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+      <div className="lesson-page-header">
+        <div className="lesson-meta-bar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
               style={{
@@ -148,35 +177,24 @@ flowchart TD
                 alignItems: 'center',
                 gap: '0.35rem',
                 fontSize: '0.74rem',
-                fontWeight: 700,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
-                background: 'rgba(139, 92, 246, 0.14)',
-                color: '#7c3aed'
+                fontWeight: 600,
+                padding: '0.2rem 0.55rem',
+                borderRadius: '4px',
+                background: 'var(--primary-action-light)',
+                border: '1px solid rgba(139, 92, 246, 0.3)',
+                color: 'var(--accent-text)'
               }}
             >
               <Server size={12} /> System Design (HLD) &bull; {topic.category}
             </span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontFamily: 'var(--font-mono)' }}>
               <Clock size={12} /> {topic.estimatedTime}
             </span>
           </div>
-
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.86rem', fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={isCompleted}
-              onChange={onToggleComplete}
-              style={{ width: '17px', height: '17px', accentColor: 'var(--primary-action)' }}
-            />
-            <span>{isCompleted ? 'Completed ✓' : 'Mark as Completed'}</span>
-          </label>
         </div>
 
-        <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2.1rem)', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.5rem', lineHeight: 1.25 }}>
-          {topic.title}
-        </h1>
-        <p style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '850px' }}>
+        <h1>{topic.title}</h1>
+        <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '72ch', marginTop: '0.5rem' }}>
           {topic.summary}
         </p>
       </div>
@@ -186,117 +204,69 @@ flowchart TD
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-            gap: '0.85rem',
-            marginBottom: '2rem'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+            gap: '0.75rem',
+            marginBottom: '1.75rem'
           }}
         >
           {topic.scaleMetrics.dau && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Scale</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7c3aed', marginTop: '0.25rem' }}>{topic.scaleMetrics.dau} DAU</div>
+            <div style={{ background: 'var(--bg-secondary)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Scale</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: '0.2rem' }}>{topic.scaleMetrics.dau} DAU</div>
             </div>
           )}
           {topic.scaleMetrics.readWriteRatio && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Read/Write Ratio</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--primary-action)', marginTop: '0.25rem' }}>{topic.scaleMetrics.readWriteRatio}</div>
+            <div style={{ background: 'var(--bg-secondary)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Read/Write Ratio</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>{topic.scaleMetrics.readWriteRatio}</div>
             </div>
           )}
           {topic.scaleMetrics.writeQps && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Write QPS</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.25rem' }}>{topic.scaleMetrics.writeQps}</div>
+            <div style={{ background: 'var(--bg-secondary)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Write QPS</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>{topic.scaleMetrics.writeQps}</div>
             </div>
           )}
           {topic.scaleMetrics.readQps && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Read QPS</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.25rem' }}>{topic.scaleMetrics.readQps}</div>
+            <div style={{ background: 'var(--bg-secondary)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Read QPS</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>{topic.scaleMetrics.readQps}</div>
             </div>
           )}
           {topic.scaleMetrics.fiveYearStorage && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>5-Year Storage</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--secondary-accent)', marginTop: '0.25rem' }}>{topic.scaleMetrics.fiveYearStorage}</div>
+            <div style={{ background: 'var(--bg-secondary)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>5-Year Storage</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>{topic.scaleMetrics.fiveYearStorage}</div>
             </div>
           )}
         </div>
       )}
 
-      {/* View Mode Controls Bar */}
-      <div
-        className="lesson-controls-bar"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '1rem',
-          padding: '0.75rem 1rem',
-          background: 'var(--bg-surface)',
-          borderRadius: 'var(--radius-md)',
-          border: '1px solid var(--border-subtle)',
-          marginBottom: '2rem'
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button
-            type="button"
-            className={`lesson-control-btn ${viewMode === 'architecture' ? 'active' : ''}`}
-            onClick={() => setViewMode('architecture')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}
-          >
-            <Layers size={14} />
-            <span>Architecture Blueprint</span>
-          </button>
-          <button
-            type="button"
-            className={`lesson-control-btn ${viewMode === 'markdown' ? 'active' : ''}`}
-            onClick={() => setViewMode('markdown')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}
-          >
-            <FileText size={14} />
-            <span>Full Markdown Notes {hasNotes ? '✓' : '(Template)'}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className="lesson-control-btn"
-          onClick={copyMarkdown}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem' }}
-          title="Copy markdown content to clipboard"
-        >
-          {copied ? <Check size={14} color="var(--primary-action)" /> : <Copy size={14} />}
-          <span>{copied ? 'Copied!' : 'Copy Markdown'}</span>
-        </button>
-      </div>
-
       {/* Main View Mode Body */}
       {viewMode === 'architecture' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
           {/* Key Syllabus Coverage Checklist */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Compass size={18} color="#7c3aed" /> Core Concepts & Architecture Modules
+          <div style={{ background: 'var(--bg-secondary)', padding: '1.4rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+            <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Compass size={17} color="var(--primary-action)" /> Core Concepts &amp; Architecture Modules
             </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.65rem' }}>
               {topic.topicsCovered.map((item, idx) => (
                 <div
                   key={idx}
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
-                    gap: '0.6rem',
-                    padding: '0.75rem 0.9rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-secondary)',
-                    fontSize: '0.88rem',
-                    color: 'var(--text-main)',
-                    fontWeight: 500
+                    gap: '0.55rem',
+                    padding: '0.7rem 0.85rem',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '0.86rem',
+                    color: 'var(--text-body)'
                   }}
                 >
-                  <span style={{ color: '#7c3aed', fontWeight: 700, minWidth: '18px' }}>{idx + 1}.</span>
+                  <span style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 600, minWidth: '20px' }}>{idx + 1}.</span>
                   <span>{item}</span>
                 </div>
               ))}
@@ -304,22 +274,19 @@ flowchart TD
           </div>
 
           {/* Interactive Back-of-the-Envelope Capacity Estimator */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.75rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Zap size={18} color="var(--primary-action)" /> Interactive Back-of-the-Envelope Capacity Estimator
-                </h3>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                  Adjust live parameters to test throughput, storage, and Redis caching demands.
-                </p>
-              </div>
+          <div style={{ background: 'var(--bg-secondary)', padding: '1.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+            <div style={{ marginBottom: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Zap size={17} color="var(--primary-action)" /> Interactive Back-of-the-Envelope Capacity Estimator
+              </h3>
+              <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                Adjust live parameters to test throughput, storage, and Redis caching demands.
+              </p>
             </div>
 
-            {/* Slider Inputs Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
-              <div style={{ background: 'var(--bg-secondary)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.55rem' }}>
                   Daily Active Users (DAU): <strong style={{ color: 'var(--text-main)' }}>{dauMillions}M</strong>
                 </label>
                 <input
@@ -329,12 +296,11 @@ flowchart TD
                   step="5"
                   value={dauMillions}
                   onChange={e => setDauMillions(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: '#7c3aed' }}
                 />
               </div>
 
-              <div style={{ background: 'var(--bg-secondary)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.55rem' }}>
                   Read-to-Write Ratio: <strong style={{ color: 'var(--text-main)' }}>{readWriteRatio} : 1</strong>
                 </label>
                 <input
@@ -344,12 +310,11 @@ flowchart TD
                   step="1"
                   value={readWriteRatio}
                   onChange={e => setReadWriteRatio(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--primary-action)' }}
                 />
               </div>
 
-              <div style={{ background: 'var(--bg-secondary)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.55rem' }}>
                   Avg Payload Size: <strong style={{ color: 'var(--text-main)' }}>{avgPayloadBytes} Bytes</strong>
                 </label>
                 <input
@@ -359,101 +324,74 @@ flowchart TD
                   step="100"
                   value={avgPayloadBytes}
                   onChange={e => setAvgPayloadBytes(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--secondary-accent)' }}
                 />
               </div>
             </div>
 
-            {/* Live Computed Output Formula Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.85rem' }}>
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', borderLeft: '4px solid #7c3aed' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>WRITE QPS</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.2rem' }}>
-                  {writeQps.toLocaleString()} <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>QPS</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.8rem' }}>
+              <div style={{ padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--primary-action)' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>WRITE QPS</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>
+                  {writeQps.toLocaleString()} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>QPS</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{dauMillions}M / 86,400s</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{dauMillions}M / 86,400s</div>
               </div>
 
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', borderLeft: '4px solid var(--primary-action)' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>READ QPS (AVG / PEAK)</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--primary-action)', marginTop: '0.2rem' }}>
-                  {readQps.toLocaleString()} <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>QPS</span>
+              <div style={{ padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--status-ready-text)' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>READ QPS (AVG / PEAK)</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>
+                  {readQps.toLocaleString()} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>QPS</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Peak (~2x): {peakReadQps.toLocaleString()} QPS</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Peak (~2x): {peakReadQps.toLocaleString()} QPS</div>
               </div>
 
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', borderLeft: '4px solid var(--secondary-accent)' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>5-YEAR STORAGE</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--secondary-accent)', marginTop: '0.2rem' }}>
-                  {fiveYearStorageTb} <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>TB</span>
+              <div style={{ padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--border-strong)' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>5-YEAR STORAGE</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>
+                  {fiveYearStorageTb} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>TB</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{dailyStorageGb} GB / day</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{dailyStorageGb} GB / day</div>
               </div>
 
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', borderLeft: '4px solid #0284c7' }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>REDIS CACHE (80/20 RULE)</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>
-                  {cacheMemoryGb} <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>GB</span>
+              <div style={{ padding: '0.9rem 1rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--accent-text)' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>REDIS CACHE (80/20)</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: '0.2rem' }}>
+                  {cacheMemoryGb} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>GB</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>20% read volume RAM buffer</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>20% read volume buffer</div>
               </div>
             </div>
           </div>
 
-          {/* Standard 5-Step System Design Interview Framework Card */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.75rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Scale size={18} color="#7c3aed" /> The 5-Step System Design Interview Blueprint
+          {/* Standard 5-Step System Design Interview Framework */}
+          <div style={{ background: 'var(--bg-secondary)', padding: '1.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+            <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', marginBottom: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Scale size={17} color="var(--primary-action)" /> The 5-Step System Design Interview Blueprint
             </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>Step 1 (3–5 Mins)</div>
-                <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>Scope & Requirements</div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-                  Clarify Functional (APIs, actions) vs Non-Functional requirements (Availability, Latency, Consistency). Define explicit boundaries.
-                </p>
-              </div>
-
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>Step 2 (5 Mins)</div>
-                <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>Capacity Estimations</div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-                  Derive Write QPS, Read QPS, peak multipliers, daily & 5-year storage, network bandwidth, and Redis memory using the 80/20 rule.
-                </p>
-              </div>
-
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>Step 3 (10–12 Mins)</div>
-                <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>High-Level Architecture</div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-                  Sketch client flow: DNS &rarr; CDN &rarr; Load Balancer &rarr; API Gateway &rarr; Stateless Services &rarr; Cache &rarr; Database.
-                </p>
-              </div>
-
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>Step 4 (15 Mins)</div>
-                <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>Deep-Dive Component Design</div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-                  Zero in on the core challenge: Base62 vs hashing, token bucket atomicity, WebSocket state pools, spatial indexing, or idempotency.
-                </p>
-              </div>
-
-              <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>Step 5 (5 Mins)</div>
-                <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>Bottlenecks & Scale</div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-                  Address Single Points of Failure (SPOF), DB replication lag, cache stampede / thundering herd, partition rebalancing, and telemetry.
-                </p>
-              </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem' }}>
+              {[
+                { step: 'Step 1 (3–5 Mins)', title: 'Scope & Requirements', desc: 'Clarify Functional (APIs, actions) vs Non-Functional requirements (Availability, Latency, Consistency).' },
+                { step: 'Step 2 (5 Mins)', title: 'Capacity Estimations', desc: 'Derive Write QPS, Read QPS, peak multipliers, 5-year storage, bandwidth, and Redis RAM (80/20).' },
+                { step: 'Step 3 (10–12 Mins)', title: 'High-Level Architecture', desc: 'Sketch client flow: DNS -> CDN -> Load Balancer -> API Gateway -> Stateless Services -> Cache -> DB.' },
+                { step: 'Step 4 (15 Mins)', title: 'Deep-Dive Components', desc: 'Zero in on Base62 vs hashing, token bucket atomicity, WebSocket pools, spatial indexing, or idempotency.' },
+                { step: 'Step 5 (5 Mins)', title: 'Bottlenecks & Scale', desc: 'Address Single Points of Failure, replication lag, cache stampedes, partition rebalancing, and telemetry.' }
+              ].map(s => (
+                <div key={s.step} style={{ padding: '0.95rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-text)', textTransform: 'uppercase' }}>{s.step}</div>
+                  <div style={{ fontSize: '0.94rem', fontWeight: 650, color: 'var(--text-main)', marginTop: '0.2rem' }}>{s.title}</div>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.55 }}>{s.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       ) : (
-        <div style={{ background: 'var(--bg-surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-          <MarkdownRenderer content={topic.markdownContent || fallbackMarkdown} />
+        <div>
+          <MarkdownRenderer content={topic.markdownContent || fallbackMarkdown} onTOCParsed={handleTOCParsed} />
         </div>
       )}
     </div>
+    </NotesLayout>
   );
 };
 

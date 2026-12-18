@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { syllabusData, findTopicById, getAllTopics } from './data/syllabusData';
@@ -21,7 +21,25 @@ import { EmptyTopicView } from './components/EmptyTopicView';
 import { AddNotesModal } from './components/AddNotesModal';
 import { TopicNavigationFooter } from './components/TopicNavigationFooter';
 import { LandingPage } from './pages/LandingPage';
+import { QuizProgressPayload, WorkspaceProvider } from './context/WorkspaceContext';
+import {
+  ActivityLogMap,
+  QuizResultsMap,
+  TopicEngagementMap,
+  applyInProgressToggle,
+  applyMeaningfulStudyEvent,
+  applyQuizProgressEvent,
+  applyTopicCompletionEvent,
+  loadActivityLog,
+  loadQuizResults,
+  loadTopicEngagements,
+  saveActivityLog,
+  saveQuizResults,
+  saveTopicEngagements
+} from './services/learningAnalytics';
 import { ArrowRight } from 'lucide-react';
+import { motion, MotionConfig } from 'framer-motion';
+import { EDITORIAL_EASE } from './components/landing/motion';
 
 const PercentageView = lazy(() =>
   import('./components/PercentageView').then(m => ({ default: m.PercentageView }))
@@ -57,8 +75,10 @@ const SQLNotesPage = lazy(() =>
 );
 
 const STORAGE_KEY = 'tcs_nqt_completed_topics';
+const BOOKMARKS_KEY = 'readyforplac_bookmarked_topics';
+const RECENT_KEY = 'readyforplac_recent_topics';
 const SIDEBAR_COLLAPSED_KEY = 'tcs_nqt_sidebar_collapsed';
-const THEME_KEY = 'tcs_nqt_theme';
+const THEME_KEY = 'readyforplac_theme_v2';
 
 export const App: React.FC = () => {
   const location = useLocation();
@@ -83,14 +103,14 @@ export const App: React.FC = () => {
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Theme state ('light' | 'dark')
+  // Theme state ('dark' | 'light') — defaults to dark to match the platform identity
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const savedTheme = localStorage.getItem(THEME_KEY);
       if (savedTheme === 'dark' || savedTheme === 'light') return savedTheme;
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      return 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 
@@ -106,48 +126,6 @@ export const App: React.FC = () => {
 
   const isThemeTransitioningRef = useRef(false);
   const mainContentRef = useRef<HTMLElement>(null);
-  const lastTriggerRef = useRef<{ rect: DOMRect; time: number } | null>(null);
-  const launchTimeoutRef = useRef<number | null>(null);
-  const [topicOriginOffset, setTopicOriginOffset] = useState<{ x: number; y: number }>({ x: 0, y: 18 });
-  const [launchGhost, setLaunchGhost] = useState<{
-    id: number;
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-    deltaX: number;
-    deltaY: number;
-    title: string;
-  } | null>(null);
-
-  // Track last clicked/activated topic trigger for origin-aware opening animation
-  useEffect(() => {
-    const captureTrigger = (e: Event) => {
-      const target = e.target as HTMLElement | null;
-      const trigger = target?.closest(
-        '.sidebar-topic-item, .featured-lesson-card, .priority-item-card, .dark-hero-action-btn, .search-result-item, .topic-nav-btn, .student-index-link'
-      ) as HTMLElement | null;
-      if (trigger && typeof trigger.getBoundingClientRect === 'function') {
-        lastTriggerRef.current = {
-          rect: trigger.getBoundingClientRect(),
-          time: Date.now()
-        };
-      }
-    };
-
-    document.addEventListener('pointerdown', captureTrigger, true);
-    document.addEventListener('keydown', captureTrigger, true);
-    return () => {
-      document.removeEventListener('pointerdown', captureTrigger, true);
-      document.removeEventListener('keydown', captureTrigger, true);
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (launchTimeoutRef.current) window.clearTimeout(launchTimeoutRef.current);
-    };
-  }, []);
 
   const handleToggleTheme = (e?: React.MouseEvent) => {
     // Prevent overlapping transitions if user clicks repeatedly
@@ -239,7 +217,7 @@ export const App: React.FC = () => {
     }
   });
 
-  // Save to localStorage when updated
+  // Save completed topics to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(completedTopics));
@@ -247,6 +225,97 @@ export const App: React.FC = () => {
       console.warn('Could not save progress to localStorage', e);
     }
   }, [completedTopics]);
+
+  // Real bookmarked topics (localStorage)
+  const [bookmarkedTopics, setBookmarkedTopics] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(BOOKMARKS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarkedTopics));
+    } catch { }
+  }, [bookmarkedTopics]);
+
+  // Real recently visited ready topics (localStorage)
+  const [recentTopicIds, setRecentTopicIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(RECENT_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recentTopicIds));
+    } catch { }
+  }, [recentTopicIds]);
+
+  useEffect(() => {
+    if (!selectedTopicId) return;
+    const found = findTopicById(selectedTopicId);
+    if (!found || found.topic.status !== 'ready') return;
+    setRecentTopicIds(prev => [selectedTopicId, ...prev.filter(id => id !== selectedTopicId)].slice(0, 6));
+  }, [selectedTopicId]);
+
+  const handleToggleBookmark = (topicId: string) => {
+    setBookmarkedTopics(prev =>
+      prev.includes(topicId) ? prev.filter(id => id !== topicId) : [topicId, ...prev]
+    );
+  };
+
+  // Real assessment scores, topic engagements, and daily activity log (localStorage)
+  const [quizResults, setQuizResults] = useState<QuizResultsMap>(() => loadQuizResults());
+  const [topicEngagements, setTopicEngagements] = useState<TopicEngagementMap>(() =>
+    loadTopicEngagements()
+  );
+  const [activityLog, setActivityLog] = useState<ActivityLogMap>(() => loadActivityLog());
+
+  const completedTopicsRef = useRef(completedTopics);
+  completedTopicsRef.current = completedTopics;
+  const quizResultsRef = useRef(quizResults);
+  quizResultsRef.current = quizResults;
+  const topicEngagementsRef = useRef(topicEngagements);
+  topicEngagementsRef.current = topicEngagements;
+  const activityLogRef = useRef(activityLog);
+  activityLogRef.current = activityLog;
+
+  useEffect(() => {
+    saveQuizResults(quizResults);
+  }, [quizResults]);
+
+  useEffect(() => {
+    saveTopicEngagements(topicEngagements);
+  }, [topicEngagements]);
+
+  useEffect(() => {
+    saveActivityLog(activityLog);
+  }, [activityLog]);
+
+  // Keyboard shortcut: Ctrl+\ toggles sidebar collapse
+  useEffect(() => {
+    const handleSidebarKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+        e.preventDefault();
+        setIsSidebarCollapsed(prev => {
+          const next = !prev;
+          try {
+            localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+          } catch { }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', handleSidebarKey);
+    return () => window.removeEventListener('keydown', handleSidebarKey);
+  }, []);
 
   const handleToggleSidebarCollapse = () => {
     setIsSidebarCollapsed(prev => {
@@ -285,49 +354,89 @@ export const App: React.FC = () => {
     };
   }, [isMobileSidebarOpen]);
 
-  const handleToggleComplete = (topicId: string, e?: React.MouseEvent) => {
+  const handleToggleComplete = useCallback((topicId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setCompletedTopics(prev =>
-      prev.includes(topicId) ? prev.filter(id => id !== topicId) : [...prev, topicId]
+    const found = findTopicById(topicId);
+    if (!found || found.topic.status !== 'ready') return;
+
+    const prevCompleted = completedTopicsRef.current;
+    const wasCompleted = prevCompleted.includes(topicId);
+    const nextCompleted = !wasCompleted;
+    const nextCompletedList = wasCompleted
+      ? prevCompleted.filter(id => id !== topicId)
+      : [...prevCompleted, topicId];
+
+    const res = applyTopicCompletionEvent(
+      topicEngagementsRef.current,
+      activityLogRef.current,
+      topicId,
+      nextCompleted
     );
-  };
+
+    completedTopicsRef.current = nextCompletedList;
+    topicEngagementsRef.current = res.engagements;
+    activityLogRef.current = res.activityLog;
+
+    setCompletedTopics(nextCompletedList);
+    setTopicEngagements(res.engagements);
+    setActivityLog(res.activityLog);
+  }, []);
+
+  const handleToggleInProgress = useCallback((topicId: string) => {
+    const found = findTopicById(topicId);
+    if (!found || found.topic.status !== 'ready') return;
+
+    const prevEng = topicEngagementsRef.current;
+    const isCurrentlyExplicit = Boolean(prevEng[topicId]?.explicitInProgress);
+    const nextEng = applyInProgressToggle(prevEng, topicId, !isCurrentlyExplicit);
+    topicEngagementsRef.current = nextEng;
+    setTopicEngagements(nextEng);
+  }, []);
+
+  const handleRecordQuizProgress = useCallback((payload: QuizProgressPayload) => {
+    const found = findTopicById(payload.topicId);
+    if (!found || found.topic.status !== 'ready') return;
+
+    const res = applyQuizProgressEvent(
+      quizResultsRef.current,
+      topicEngagementsRef.current,
+      activityLogRef.current,
+      payload
+    );
+
+    quizResultsRef.current = res.quizResults;
+    topicEngagementsRef.current = res.engagements;
+    activityLogRef.current = res.activityLog;
+
+    setQuizResults(res.quizResults);
+    setTopicEngagements(res.engagements);
+    setActivityLog(res.activityLog);
+  }, []);
+
+  const handleRecordStudyEngagement = useCallback(
+    (topicId: string, scrollPct: number, secondsDelta: number, logToHeatmap: boolean) => {
+      const found = findTopicById(topicId);
+      if (!found || found.topic.status !== 'ready') return;
+
+      const res = applyMeaningfulStudyEvent(
+        topicEngagementsRef.current,
+        activityLogRef.current,
+        topicId,
+        scrollPct,
+        secondsDelta,
+        logToHeatmap
+      );
+
+      topicEngagementsRef.current = res.engagements;
+      activityLogRef.current = res.activityLog;
+
+      setTopicEngagements(res.engagements);
+      setActivityLog(res.activityLog);
+    },
+    []
+  );
 
   const handleSelectTopic = (topicId: string) => {
-    const recentTrigger =
-      lastTriggerRef.current && Date.now() - lastTriggerRef.current.time < 700
-        ? lastTriggerRef.current.rect
-        : null;
-    const mainRect = mainContentRef.current?.getBoundingClientRect();
-
-    if (recentTrigger && mainRect) {
-      const bx = recentTrigger.left + recentTrigger.width / 2;
-      const by = recentTrigger.top + recentTrigger.height / 2;
-      const mx = mainRect.left + Math.min(mainRect.width / 2, 320);
-      const my = Math.max(96, mainRect.top + 48);
-
-      const originX = Math.max(-130, Math.min(130, Math.round((bx - mx) * 0.24)));
-      const originY = Math.max(-50, Math.min(100, Math.round((by - my) * 0.2)));
-      setTopicOriginOffset({ x: originX, y: originY });
-
-      const matched = findTopicById(topicId);
-      if (launchTimeoutRef.current) window.clearTimeout(launchTimeoutRef.current);
-      setLaunchGhost({
-        id: Date.now(),
-        left: recentTrigger.left,
-        top: recentTrigger.top,
-        width: Math.min(recentTrigger.width, 320),
-        height: Math.min(recentTrigger.height, 64),
-        deltaX: Math.round(mainRect.left + 28 - recentTrigger.left),
-        deltaY: Math.round(Math.max(88, mainRect.top + 24) - recentTrigger.top),
-        title: matched?.topic.title || 'Opening Topic'
-      });
-      launchTimeoutRef.current = window.setTimeout(() => {
-        setLaunchGhost(null);
-      }, 460);
-    } else {
-      setTopicOriginOffset({ x: 0, y: 18 });
-    }
-
     const targetPath = getTopicPath(topicId);
     if (normalizePathname(location.pathname) !== targetPath) {
       navigate(targetPath);
@@ -532,50 +641,76 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="app-layout">
-      <SEO {...seoProps} />
-      {/* Top Floating Glassmorphic Header */}
-      <Header
-        onGoHome={handleGoHome}
-        completedCount={completedReadyCount}
-        totalAvailable={readyTopicsList.length}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onToggleMobileSidebar={handleToggleMobileSidebar}
-        isMobileSidebarOpen={isMobileSidebarOpen}
-        onToggleCollapse={handleToggleSidebarCollapse}
-        isSidebarCollapsed={isSidebarCollapsed}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-      />
-
-      <div className={`app-body ${isSidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
-        {/* Sidebar Track Wrapper to guarantee fixed sidebar with 0 movement while scrolling */}
-        <div className="app-sidebar-track">
-          <Sidebar
-            syllabus={syllabusData}
-            selectedTopicId={selectedTopicId}
-            onSelectTopic={handleSelectTopic}
-            completedTopics={completedTopics}
-            onToggleCompleteTopic={handleToggleComplete}
+    <MotionConfig reducedMotion="user">
+      <WorkspaceProvider
+        value={{
+          completedTopics,
+          bookmarkedTopics,
+          recentTopicIds,
+          quizResults,
+          topicEngagements,
+          activityLog,
+          onToggleComplete: (topicId: string) => handleToggleComplete(topicId),
+          onToggleInProgress: handleToggleInProgress,
+          onToggleBookmark: handleToggleBookmark,
+          onRecordQuizProgress: handleRecordQuizProgress,
+          onRecordStudyEngagement: handleRecordStudyEngagement,
+          currentTopicData,
+          prevTopicItem,
+          nextTopicItem,
+          onGoWorkspace: handleGoHome
+        }}
+      >
+        <div className="app-layout">
+          <SEO {...seoProps} />
+          <Header
             onGoHome={handleGoHome}
-            isCollapsed={isSidebarCollapsed}
+            completedCount={completedReadyCount}
+            totalAvailable={readyTopicsList.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onToggleMobileSidebar={handleToggleMobileSidebar}
+            isMobileSidebarOpen={isMobileSidebarOpen}
             onToggleCollapse={handleToggleSidebarCollapse}
-            isMobileOpen={isMobileSidebarOpen}
-            onCloseMobile={handleCloseMobileSidebar}
-            onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
-          />
-        </div>
-
-        {/* Main Content Area */}
-        <main className="app-content" role="main" ref={mainContentRef}>
-          <Breadcrumbs
-            items={breadcrumbItems}
-            onNavigate={(type, id) => {
+            isSidebarCollapsed={isSidebarCollapsed}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            breadcrumbItems={breadcrumbItems}
+            onBreadcrumbNavigate={(type, id) => {
               if (type === 'home') handleGoHome();
               else if (type === 'topic' && id) handleSelectTopic(id);
             }}
+            onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
           />
+
+          <div className={`app-body ${isSidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
+            <div className="app-sidebar-track">
+              <Sidebar
+                syllabus={syllabusData}
+                selectedTopicId={selectedTopicId}
+                onSelectTopic={handleSelectTopic}
+                completedTopics={completedTopics}
+                onToggleCompleteTopic={handleToggleComplete}
+                onGoHome={handleGoHome}
+                isCollapsed={isSidebarCollapsed}
+                onToggleCollapse={handleToggleSidebarCollapse}
+                isMobileOpen={isMobileSidebarOpen}
+                onCloseMobile={handleCloseMobileSidebar}
+                onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
+              />
+            </div>
+
+            {/* Main Content Area */}
+            <main className="app-content" role="main" ref={mainContentRef}>
+              <div className="mobile-only" style={{ marginBottom: '0.85rem' }}>
+                <Breadcrumbs
+                  items={breadcrumbItems}
+                  onNavigate={(type, id) => {
+                    if (type === 'home') handleGoHome();
+                    else if (type === 'topic' && id) handleSelectTopic(id);
+                  }}
+                />
+              </div>
 
           {/* Search Results View */}
           {searchQuery.trim() ? (
@@ -682,15 +817,11 @@ export const App: React.FC = () => {
               onToggleCompleteTopic={handleToggleComplete}
             />
           ) : (
-            <div
+            <motion.div
               key={selectedTopicId}
-              className="topic-open-stage"
-              style={
-                {
-                  '--topic-origin-x': `${topicOriginOffset.x}px`,
-                  '--topic-origin-y': `${topicOriginOffset.y}px`
-                } as React.CSSProperties
-              }
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.26, ease: EDITORIAL_EASE }}
             >
               <Suspense
                 fallback={
@@ -800,39 +931,18 @@ export const App: React.FC = () => {
                   onSelectTopic={handleSelectTopic}
                 />
               )}
-            </div>
+            </motion.div>
           )}
         </main>
-      </div >
+      </div>
 
       {/* Add Notes Modal */}
-      < AddNotesModal
+      <AddNotesModal
         isOpen={isAddNotesModalOpen}
         onClose={() => setIsAddNotesModalOpen(false)}
       />
-
-      {/* Flying Launch Ghost from Clicked Topic Button */}
-      {
-        launchGhost && (
-          <div
-            key={launchGhost.id}
-            className="topic-launch-ghost"
-            aria-hidden="true"
-            style={
-              {
-                left: `${launchGhost.left}px`,
-                top: `${launchGhost.top}px`,
-                width: `${launchGhost.width}px`,
-                height: `${launchGhost.height}px`,
-                '--ghost-dx': `${launchGhost.deltaX}px`,
-                '--ghost-dy': `${launchGhost.deltaY}px`
-              } as React.CSSProperties
-            }
-          >
-            <span className="topic-launch-ghost-label">{launchGhost.title}</span>
-          </div>
-        )
-      }
-    </div >
+    </div>
+    </WorkspaceProvider>
+    </MotionConfig>
   );
 };

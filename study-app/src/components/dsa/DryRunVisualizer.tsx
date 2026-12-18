@@ -34,11 +34,11 @@ export const DryRunVisualizer: React.FC<DryRunVisualizerProps> = ({ problems }) 
   const currentStep = steps[currentStepIdx] || steps[0];
 
   // Auto-play interval timer
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isPlaying) {
-      timerRef.current = setInterval(() => {
+      timerRef.current = window.setInterval(() => {
         setCurrentStepIdx(prev => {
           if (prev >= steps.length - 1) {
             setIsPlaying(false);
@@ -47,12 +47,16 @@ export const DryRunVisualizer: React.FC<DryRunVisualizerProps> = ({ problems }) 
           return prev + 1;
         });
       }, playSpeed);
-    } else if (timerRef.current) {
-      clearInterval(timerRef.current);
+    } else if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
     }
 
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current !== null) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, [isPlaying, steps.length, playSpeed]);
 
@@ -330,7 +334,7 @@ export const DryRunVisualizer: React.FC<DryRunVisualizerProps> = ({ problems }) 
                       <div className="cell-value">{val}</div>
                       <div className="town-jump-reach">Send up to: {idx + val}</div>
                       {isCurrentTown && <div className="pointer-arrow-badge top">Current i</div>}
-                      {isLastTown && <div className="destination-badge">🎯 Goal</div>}
+                      {isLastTown && <div className="destination-badge">Goal</div>}
                     </div>
                   );
                 })}

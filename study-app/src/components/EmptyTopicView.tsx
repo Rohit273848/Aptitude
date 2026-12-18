@@ -45,7 +45,7 @@ WHERE condition;
 | - | Add practice queries here | \`SELECT ...\` |
 `
     : isSystemDesign
-    ? `---
+      ? `---
 id: "${topic.id}"
 title: "${topic.title}"
 slug: "${topic.id.replace(/^hld-/, '')}"
@@ -113,8 +113,8 @@ flowchart TD
 > [!IMPORTANT]
 > Trade-off analysis, consistency vs latency, and bottleneck mitigation.
 `
-    : isDsa
-    ? `# ${topic.title}
+      : isDsa
+        ? `# ${topic.title}
 
 > **Data Structures & Algorithms revision notes** for technical campus placements (TCS NQT Hands-on Coding / Digital / Prime, Infosys, Cognizant, Wipro, Accenture, LeetCode). Written in GitHub-compatible Markdown/LaTeX.
 
@@ -181,7 +181,7 @@ void solve() {
 > [!WARNING]
 > Always check: Empty or null input, single element, negative numbers, overflow on large integers, and boundary conditions.
 `
-    : `# ${topic.title}
+        : `# ${topic.title}
 
 > **Aptitude revision notes** for placement preparation, including TCS NQT, Cognizant, Infosys, Wipro, Accenture, and other campus aptitude rounds. Formulas and step-by-step models are written in GitHub-compatible Markdown/LaTeX.
 
@@ -255,31 +255,31 @@ The final result is $\\Large \\boxed{\\mathbf{Answer}}$.
           Our modular architecture makes it seamless to add markdown notes. Add your formula cheat sheet, worked examples, and quick recall tricks to empower your revision.
         </p>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '0.65rem' }}>
           <button
             type="button"
-            className="add-notes-btn"
+            className="pf-btn-primary"
             onClick={onOpenAddNotesGuide}
           >
-            <PlusCircle size={16} />
+            <PlusCircle size={15} />
             <span>How to Add Notes Guide</span>
           </button>
 
           <button
             type="button"
-            className={`copy-action-btn ${copied ? 'copied' : ''}`}
+            className="pf-btn-secondary"
             onClick={copyBoilerplate}
             title="Copy boilerplate markdown"
             aria-label="Copy boilerplate markdown"
           >
             {copied ? (
               <>
-                <Check size={16} strokeWidth={2.4} color="var(--primary-action)" />
-                <span>Boilerplate Copied!</span>
+                <Check size={15} strokeWidth={2.2} color="var(--accent-text)" />
+                <span>Boilerplate Copied</span>
               </>
             ) : (
               <>
-                <Copy size={16} strokeWidth={2} />
+                <Copy size={15} strokeWidth={1.85} />
                 <span>Copy Markdown Boilerplate</span>
               </>
             )}

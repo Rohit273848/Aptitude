@@ -1,24 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SubjectArea, Topic, TopicGroup } from '../types/syllabus';
-import { getTopicPath } from '../data/seoRoutes';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
+  Activity,
   ArrowRight,
-  Award,
   BookOpen,
-  Calculator,
   CheckCircle2,
-  Circle,
   Clock,
-  Code,
-  Container,
-  Database,
-  FileText,
-  Layers,
-  Search,
-  Server,
-  X
+  Compass,
+  Plus,
+  Target
 } from 'lucide-react';
+import { SubjectArea } from '../types/syllabus';
+import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  DomainId,
+  computeDashboardAnalytics,
+  computeNextFocusRecommendations
+} from '../utils/dashboardCalculations';
+import { SkillProfileRadar } from './dashboard/SkillProfileRadar';
+import { LearningMapExplorer } from './dashboard/LearningMapExplorer';
+import { LearningActivityHeatmap } from './dashboard/LearningActivityHeatmap';
+import { DomainBreakdownSection } from './dashboard/DomainBreakdownSection';
+import { NextFocusSection } from './dashboard/NextFocusSection';
+import { EDITORIAL_EASE } from './landing/motion';
 
 interface DashboardProps {
   syllabus: SubjectArea[];
@@ -28,453 +33,279 @@ interface DashboardProps {
   onToggleCompleteTopic?: (topicId: string, e?: React.MouseEvent) => void;
 }
 
-interface AddedSubjectSummary {
-  subject: SubjectArea;
-  totalTopics: number;
-  readyCount: number;
-  addedPct: number;
-  completedCount: number;
-}
-
-interface ReadyIndexItem {
-  index: number;
-  topic: Topic;
-  group: TopicGroup;
-  subject: SubjectArea;
-  path: string;
-}
-
-const getSubjectIcon = (subjectId: string, size = 17) => {
-  switch (subjectId) {
-    case 'foundation-numerical-ability':
-      return <Calculator size={size} aria-hidden="true" />;
-    case 'dsa-data-structures-algorithms':
-      return <Code size={size} aria-hidden="true" />;
-    case 'system-design-hld':
-      return <Server size={size} aria-hidden="true" />;
-    case 'devops-cloud-containers':
-      return <Container size={size} aria-hidden="true" />;
-    case 'sql-databases':
-      return <Database size={size} aria-hidden="true" />;
-    default:
-      return <BookOpen size={size} aria-hidden="true" />;
-  }
-};
-
-const getSectionTagClass = (section: SubjectArea['section']) => {
-  if (section === 'System Design') return 'hld';
-  if (section === 'DevOps') return 'devops';
-  if (section === 'SQL') return 'sql';
-  return '';
-};
-
 export const Dashboard: React.FC<DashboardProps> = ({
   syllabus,
+  onOpenAddNotesGuide,
   completedTopics,
   onToggleCompleteTopic
 }) => {
-  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
-  const [indexSearch, setIndexSearch] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
+  const workspace = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
 
-  const {
-    addedSubjects,
-    singleUpcomingSubject,
-    readyItems,
-    completedReadyCount,
-    studentProgressPct,
-    overallAddedPct,
-    totalSyllabusTopics
-  } = useMemo(() => {
-    const added: AddedSubjectSummary[] = [];
-    const unadded: SubjectArea[] = [];
-    const items: ReadyIndexItem[] = [];
-    let allTopicsCount = 0;
+  const bookmarkedTopics = workspace?.bookmarkedTopics || [];
+  const recentTopicIds = workspace?.recentTopicIds || [];
+  const quizResults = workspace?.quizResults || {};
+  const topicEngagements = workspace?.topicEngagements || {};
+  const activityLog = workspace?.activityLog || {};
 
-    syllabus.forEach(subject => {
-      const allTopicsInSubject = subject.groups.flatMap(g => g.topics);
-      const readyTopicsInSubject = allTopicsInSubject.filter(t => t.status === 'ready');
-      allTopicsCount += allTopicsInSubject.length;
+  const { domains, allTopicItems, topicItemById, overall } = useMemo(
+    () =>
+      computeDashboardAnalytics({
+        syllabus,
+        completedTopics,
+        bookmarkedTopics,
+        recentTopicIds,
+        quizResults,
+        engagements: topicEngagements,
+        activityLog
+      }),
+    [
+      syllabus,
+      completedTopics,
+      bookmarkedTopics,
+      recentTopicIds,
+      quizResults,
+      topicEngagements,
+      activityLog
+    ]
+  );
 
-      if (readyTopicsInSubject.length > 0) {
-        const total = allTopicsInSubject.length;
-        const ready = readyTopicsInSubject.length;
-        const addedPct = total > 0 ? Math.round((ready / total) * 100) : 0;
-        const completedInSubject = readyTopicsInSubject.filter(t =>
-          completedTopics.includes(t.id)
-        ).length;
+  const recommendations = useMemo(
+    () =>
+      computeNextFocusRecommendations({
+        allTopicItems,
+        domains,
+        recentTopicIds
+      }),
+    [allTopicItems, domains, recentTopicIds]
+  );
 
-        added.push({
-          subject,
-          totalTopics: total,
-          readyCount: ready,
-          addedPct,
-          completedCount: completedInSubject
-        });
+  // Default selected domain: last studied domain if any, otherwise DSA or Foundation
+  const initialDomainId: DomainId = useMemo(() => {
+    if (overall.lastStudiedTopic) return overall.lastStudiedTopic.domainId;
+    return 'domain-foundation';
+  }, [overall.lastStudiedTopic]);
 
-        subject.groups.forEach(group => {
-          group.topics.forEach(topic => {
-            if (topic.status === 'ready') {
-              items.push({
-                index: items.length + 1,
-                topic,
-                group,
-                subject,
-                path: getTopicPath(topic.id)
-              });
-            }
-          });
-        });
-      } else {
-        unadded.push(subject);
-      }
-    });
+  const [activeDomainId, setActiveDomainId] = useState<DomainId>(initialDomainId);
+  const [breakdownDomainId, setBreakdownDomainId] = useState<DomainId>('domain-dsa');
 
-    const readyIds = new Set(items.map(i => i.topic.id));
-    const doneReady = completedTopics.filter(id => readyIds.has(id)).length;
-    const progressPct = items.length > 0 ? Math.round((doneReady / items.length) * 100) : 0;
-    const overallPct = allTopicsCount > 0 ? Math.round((items.length / allTopicsCount) * 100) : 0;
-
-    // Pick at most one unadded subject to show as "Upcoming"
-    const upcoming =
-      unadded.find(s => s.id === 'sql-databases') || unadded[0] || null;
-
-    return {
-      addedSubjects: added,
-      singleUpcomingSubject: upcoming,
-      readyItems: items,
-      completedReadyCount: doneReady,
-      studentProgressPct: progressPct,
-      overallAddedPct: overallPct,
-      totalSyllabusTopics: allTopicsCount
-    };
-  }, [syllabus, completedTopics]);
-
-  const filteredIndexItems = useMemo(() => {
-    const query = indexSearch.trim().toLowerCase();
-    return readyItems.filter(item => {
-      if (selectedSubjectFilter !== 'all' && item.subject.id !== selectedSubjectFilter) {
-        return false;
-      }
-
-      const isDone = completedTopics.includes(item.topic.id);
-      if (statusFilter === 'done' && !isDone) return false;
-      if (statusFilter === 'pending' && isDone) return false;
-
-      if (!query) return true;
-      return (
-        item.topic.title.toLowerCase().includes(query) ||
-        item.subject.title.toLowerCase().includes(query) ||
-        item.group.title.toLowerCase().includes(query) ||
-        item.path.toLowerCase().includes(query)
-      );
-    });
-  }, [readyItems, selectedSubjectFilter, statusFilter, indexSearch, completedTopics]);
-
-  const handleToggleSubjectFilter = (subjectId: string) => {
-    setSelectedSubjectFilter(prev => (prev === subjectId ? 'all' : subjectId));
+  const handleToggleComplete = (topicId: string) => {
+    if (onToggleCompleteTopic) {
+      onToggleCompleteTopic(topicId);
+    } else if (workspace?.onToggleComplete) {
+      workspace.onToggleComplete(topicId);
+    }
   };
 
+  const handleToggleInProgress = (topicId: string) => {
+    workspace?.onToggleInProgress(topicId);
+  };
+
+  const handleToggleBookmark = (topicId: string) => {
+    workspace?.onToggleBookmark(topicId);
+  };
+
+  const handleExploreDomainInMap = (domainId: DomainId) => {
+    setActiveDomainId(domainId);
+    setBreakdownDomainId(domainId);
+    const el = document.getElementById('learning-map-section');
+    if (el) {
+      el.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start'
+      });
+    }
+  };
+
+  const primaryContinuePath =
+    overall.lastStudiedTopic?.path ||
+    recommendations[0]?.path ||
+    '/aptitude/percentages';
+
+  const primaryContinueLabel = overall.lastStudiedTopic
+    ? `Resume: ${overall.lastStudiedTopic.topic.title}`
+    : recommendations[0]
+    ? `Start: ${recommendations[0].title}`
+    : 'Start Learning';
+
+  const currentActivityText = overall.hasMeaningfulActivityToday
+    ? overall.todayQuestionsAnswered > 0
+      ? `${overall.todayQuestionsAnswered} quiz answers today`
+      : `${overall.todayActiveCount} milestone${overall.todayActiveCount === 1 ? '' : 's'} today`
+    : overall.inProgressCount > 0
+    ? `${overall.inProgressCount} topic${overall.inProgressCount === 1 ? '' : 's'} in progress`
+    : 'No active session today';
+
   return (
-    <div className="dashboard-container dashboard-clean">
-      {/* About This Site Header */}
-      <section className="dashboard-welcome-header">
-        <div className="welcome-header-content">
-          <div className="welcome-badge-row">
-            <span className="subject-section-tag">About ReadyForPlac</span>
-            <span className="subject-difficulty-tag">
-              Placement Ready Portal
-            </span>
-          </div>
-          <h1 className="welcome-headline">Learn, Revise &amp; Track Placement Readiness</h1>
-          <p className="welcome-subtext">
-            Structured notes, formulas, solved examples, and progress tracking for campus placements &amp; tech interviews.
-          </p>
-        </div>
-      </section>
-
-      {/* Clean 3-Card Summary Row */}
-      <section className="dashboard-stats-grid dashboard-stats-grid-3" aria-label="Study summary">
-        <div className="dashboard-stat-card">
-          <div className="stat-card-header">
-            <span className="stat-card-label">Added Subjects</span>
-            <div className="stat-icon-wrap emerald">
-              <Layers size={18} />
-            </div>
-          </div>
-          <div className="stat-card-number">{addedSubjects.length}</div>
-          <div className="stat-card-footer">
-            <span>Subjects with live notes</span>
-          </div>
-        </div>
-
-        <div className="dashboard-stat-card">
-          <div className="stat-card-header">
-            <span className="stat-card-label">Notes &amp; Pages</span>
-            <div className="stat-icon-wrap slate">
-              <FileText size={18} />
-            </div>
-          </div>
-          <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
-            {readyItems.length}
-          </div>
-          <div className="stat-card-footer">
-            <span>{overallAddedPct}% of {totalSyllabusTopics} planned topics added</span>
-          </div>
-        </div>
-
-        <div className="dashboard-stat-card">
-          <div className="stat-card-header">
-            <span className="stat-card-label">Student Progress</span>
-            <div className="stat-icon-wrap emerald">
-              <Award size={18} />
-            </div>
-          </div>
-          <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
-            {studentProgressPct}%
-          </div>
-          <div className="stat-card-footer">
-            <span>{completedReadyCount} of {readyItems.length} pages completed</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Added Subjects & Percentage Coverage */}
-      <section aria-label="Added subjects coverage">
-        <div className="dashboard-section-header">
+    <motion.div
+      className="pf-dashboard sd-dashboard"
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+    >
+      {/* SECTION A — Learning Overview */}
+      <section className="sd-overview-section" aria-label="Learning overview">
+        <div className="pf-dash-welcome">
           <div>
-            <h2 className="dashboard-section-title">Added Subjects</h2>
-            <p className="dashboard-section-desc">
-              Only subjects with live notes are listed below, showing how much is added in percentage. Click any subject to filter the index.
+            <span className="pf-section-eyebrow">Student Progress &amp; Analytics Workspace</span>
+            <h1 className="pf-dash-title">Welcome back.</h1>
+            <p className="pf-dash-sub">
+              {overall.completedAvailableCount > 0
+                ? `${overall.completedAvailableCount} of ${overall.availableTopics} live modules completed (${overall.overallLiveCoveragePct}%).${
+                    overall.hasAnyQuizResults && overall.overallPracticeAvgPct !== null
+                      ? ` Mean practice score: ${overall.overallPracticeAvgPct}%.`
+                      : ' Complete built-in practice quizzes to unlock mastery scoring.'
+                  }`
+                : `Track syllabus coverage, assessment performance, and study activity across ${overall.availableTopics} live placement modules.`}
             </p>
           </div>
-          {selectedSubjectFilter !== 'all' && (
-            <button
-              type="button"
-              className="index-clear-filter-btn"
-              onClick={() => setSelectedSubjectFilter('all')}
-            >
-              Show All Subjects
+
+          <div className="sd-overview-actions">
+            <Link to={primaryContinuePath} className="pf-btn-primary">
+              <span className="sd-cta-truncate">{primaryContinueLabel}</span>
+              <ArrowRight size={14} />
+            </Link>
+            <button type="button" className="pf-btn-secondary" onClick={onOpenAddNotesGuide}>
+              <Plus size={14} />
+              <span>Add Notes Guide</span>
             </button>
-          )}
+          </div>
         </div>
 
-        <div className="subjects-grid">
-          {addedSubjects.map(({ subject, totalTopics, readyCount, addedPct, completedCount }) => {
-            const isSelected = selectedSubjectFilter === subject.id;
-            return (
-              <button
-                key={subject.id}
-                type="button"
-                className={`subject-card subject-card-interactive ${isSelected ? 'is-selected' : ''}`}
-                onClick={() => handleToggleSubjectFilter(subject.id)}
-                aria-pressed={isSelected}
-              >
-                <div style={{ width: '100%' }}>
-                  <div className="subject-card-header">
-                    <span className={`subject-section-tag ${getSectionTagClass(subject.section)}`}>
-                      {getSubjectIcon(subject.id, 13)}
-                      <span>{subject.section}</span>
-                    </span>
-                    <span className="subject-added-pct-badge">{addedPct}% Added</span>
-                  </div>
-
-                  <h3 className="subject-card-title">{subject.title}</h3>
-
-                  <div className="subject-coverage-bar-wrap" aria-hidden="true">
-                    <div
-                      className="subject-coverage-bar-fill"
-                      style={{ width: `${addedPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="subject-progress-footer" style={{ width: '100%' }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    {readyCount} / {totalTopics} notes &bull; {completedCount} done
-                  </span>
-                  <span className="subject-filter-hint">
-                    {isSelected ? 'Filtered ✓' : 'Filter Index'}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* At most ONE unadded subject as a clean upcoming note */}
-        {singleUpcomingSubject && (
-          <div className="upcoming-subject-strip">
-            <div className="upcoming-subject-left">
-              <Clock size={15} color="var(--text-muted)" aria-hidden="true" />
-              <span>
-                <strong>Upcoming (Not Added Yet):</strong> {singleUpcomingSubject.title}
-              </span>
+        {/* 5 Compact Grounded Overview Blocks */}
+        <div className="sd-overview-strip" role="region" aria-label="Key progress summary">
+          <div className="sd-overview-cell">
+            <div className="sd-oc-head">
+              <span>Overall Coverage</span>
+              <Target size={13} aria-hidden="true" />
             </div>
-            <span className="topic-status-pill needed">0% Added</span>
-          </div>
-        )}
-      </section>
-
-      {/* Student Index System — All Available Notes & Pages */}
-      <section className="student-index-section" aria-label="Student Index">
-        <div className="student-index-header">
-          <div>
-            <h2 className="dashboard-section-title">
-              Student Index ({filteredIndexItems.length} {filteredIndexItems.length === 1 ? 'Page' : 'Pages'})
-            </h2>
-            <p className="dashboard-section-desc">
-              Complete directory of all active study notes, names, and page routes in the system.
-            </p>
+            <div className="sd-oc-value">
+              {overall.overallLiveCoveragePct}%
+              <span className="sd-oc-sub-inline">live</span>
+            </div>
+            <div className="sd-oc-meta">
+              {overall.completedAvailableCount}/{overall.availableTopics} live ·{' '}
+              {overall.overallTotalCoveragePct}% of {overall.totalTopics} total
+            </div>
           </div>
 
-          <div className="student-index-search-wrap">
-            <Search size={14} className="student-index-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              className="student-index-search-input"
-              placeholder="Filter by topic, subject, or page..."
-              value={indexSearch}
-              onChange={e => setIndexSearch(e.target.value)}
-              aria-label="Filter student index"
-            />
-            {indexSearch && (
-              <button
-                type="button"
-                className="student-index-search-clear"
-                onClick={() => setIndexSearch('')}
-                aria-label="Clear index search"
-              >
-                <X size={13} />
-              </button>
+          <div className="sd-overview-cell">
+            <div className="sd-oc-head">
+              <span>Topics Completed</span>
+              <CheckCircle2 size={13} aria-hidden="true" />
+            </div>
+            <div className="sd-oc-value">{overall.completedAvailableCount}</div>
+            <div className="sd-oc-meta">
+              {overall.hasAnyQuizResults
+                ? `${overall.masteredCount} quiz-mastered (≥75%)`
+                : '0 quiz-verified yet'}
+            </div>
+          </div>
+
+          <div className="sd-overview-cell">
+            <div className="sd-oc-head">
+              <span>Topics Remaining</span>
+              <BookOpen size={13} aria-hidden="true" />
+            </div>
+            <div className="sd-oc-value">{overall.remainingAvailableCount}</div>
+            <div className="sd-oc-meta">
+              +{overall.unavailableTopics} coming soon
+            </div>
+          </div>
+
+          <div className="sd-overview-cell">
+            <div className="sd-oc-head">
+              <span>Current Activity</span>
+              <Activity size={13} aria-hidden="true" />
+            </div>
+            <div className="sd-oc-value sm">{currentActivityText}</div>
+            <div className="sd-oc-meta">
+              {overall.inProgressCount} in progress · {overall.totalQuizzesAttempted} quizzes taken
+            </div>
+          </div>
+
+          <div className="sd-overview-cell">
+            <div className="sd-oc-head">
+              <span>Last Studied Topic</span>
+              <Clock size={13} aria-hidden="true" />
+            </div>
+            {overall.lastStudiedTopic && overall.lastStudiedTopic.path ? (
+              <>
+                <Link to={overall.lastStudiedTopic.path} className="sd-oc-link">
+                  {overall.lastStudiedTopic.topic.title}
+                </Link>
+                <div className="sd-oc-meta">{overall.lastStudiedTopic.subject.title}</div>
+              </>
+            ) : (
+              <>
+                <div className="sd-oc-value sm muted">None recorded yet</div>
+                <div className="sd-oc-meta">
+                  <button
+                    type="button"
+                    onClick={() => handleExploreDomainInMap('domain-foundation')}
+                    className="sd-inline-link-btn"
+                  >
+                    Pick a live topic below
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
-
-        {/* Filter Controls: Subject Tabs + Completion Status */}
-        <div className="student-index-toolbar">
-          <div className="student-index-tabs" role="tablist" aria-label="Filter index by subject">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedSubjectFilter === 'all'}
-              className={`index-filter-pill ${selectedSubjectFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setSelectedSubjectFilter('all')}
-            >
-              All ({readyItems.length})
-            </button>
-            {addedSubjects.map(({ subject, readyCount }) => (
-              <button
-                key={subject.id}
-                type="button"
-                role="tab"
-                aria-selected={selectedSubjectFilter === subject.id}
-                className={`index-filter-pill ${selectedSubjectFilter === subject.id ? 'active' : ''}`}
-                onClick={() => setSelectedSubjectFilter(subject.id)}
-              >
-                {subject.title} ({readyCount})
-              </button>
-            ))}
-          </div>
-
-          <div className="student-index-status-tabs" role="group" aria-label="Filter by completion status">
-            {(['all', 'pending', 'done'] as const).map(status => (
-              <button
-                key={status}
-                type="button"
-                className={`index-status-pill ${statusFilter === status ? 'active' : ''}`}
-                onClick={() => setStatusFilter(status)}
-              >
-                {status === 'all' ? 'All' : status === 'pending' ? 'To Study' : 'Completed'}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Index Table / List */}
-        {filteredIndexItems.length === 0 ? (
-          <div className="student-index-empty">
-            <p>No live notes match your current filter.</p>
-            <button
-              type="button"
-              className="index-clear-filter-btn"
-              onClick={() => {
-                setSelectedSubjectFilter('all');
-                setStatusFilter('all');
-                setIndexSearch('');
-              }}
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="student-index-list">
-            <div className="student-index-list-head" aria-hidden="true">
-              <span>#</span>
-              <span>Topic Name</span>
-              <span>Subject</span>
-              <span>Page</span>
-            </div>
-
-            {filteredIndexItems.map((item, idx) => {
-              const isDone = completedTopics.includes(item.topic.id);
-
-              return (
-                <div
-                  key={item.topic.id}
-                  className={`student-index-row ${isDone ? 'is-done' : ''}`}
-                >
-                  <div className="index-col-num">
-                    {onToggleCompleteTopic ? (
-                      <button
-                        type="button"
-                        className={`index-check-btn ${isDone ? 'checked' : ''}`}
-                        onClick={e => onToggleCompleteTopic(item.topic.id, e)}
-                        title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
-                        aria-label={isDone ? `Mark ${item.topic.title} as incomplete` : `Mark ${item.topic.title} as completed`}
-                      >
-                        {isDone ? (
-                          <CheckCircle2 size={16} color="var(--primary-action)" />
-                        ) : (
-                          <Circle size={16} color="var(--border-control)" />
-                        )}
-                      </button>
-                    ) : null}
-                    <span className="index-serial">{String(idx + 1).padStart(2, '0')}</span>
-                  </div>
-
-                  <div className="index-col-title">
-                    <Link
-                      to={item.path}
-                      className="student-index-link"
-                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                    >
-                      {item.topic.title}
-                    </Link>
-                  </div>
-
-                  <div className="index-col-subject">
-                    <span className={`subject-section-tag ${getSectionTagClass(item.subject.section)}`}>
-                      {item.subject.title}
-                    </span>
-                  </div>
-
-                  <div className="index-col-action">
-                    <Link
-                      to={item.path}
-                      className="index-open-btn"
-                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                    >
-                      <span>Open</span>
-                      <ArrowRight size={13} />
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </section>
-    </div>
+
+      {/* SECTION B — My Skill Profile (Hero Visualization) */}
+      <SkillProfileRadar
+        domains={domains}
+        selectedDomainId={activeDomainId}
+        onSelectDomain={setActiveDomainId}
+        onExploreDomainInMap={handleExploreDomainInMap}
+        hasAnyQuizResults={overall.hasAnyQuizResults}
+      />
+
+      {/* SECTION 6 — Personalized Next Steps (High-Signal Action Row right under Profile or below?) */}
+      {/* Wait: Follow prompt order cleanly: Overview -> Skill Profile -> Learning Map & Topic Grid -> Learning Activity -> Learning Breakdown -> Your Next Focus */}
+
+      {/* SECTION 2 & 3 — Interactive Learning Map & Topic Completion Grid */}
+      <LearningMapExplorer
+        domains={domains}
+        activeDomainId={activeDomainId}
+        onSelectDomain={setActiveDomainId}
+        onToggleComplete={handleToggleComplete}
+        onToggleInProgress={handleToggleInProgress}
+        onToggleBookmark={handleToggleBookmark}
+        onOpenAddNotesGuide={onOpenAddNotesGuide}
+      />
+
+      {/* SECTION 4 — Learning Activity Heatmap */}
+      <LearningActivityHeatmap
+        activityLog={activityLog}
+        completedTopics={completedTopics}
+        engagements={topicEngagements}
+        topicItemById={topicItemById}
+      />
+
+      {/* SECTION 5 — Learning Breakdown Explorer */}
+      <DomainBreakdownSection
+        domains={domains}
+        selectedDomainId={breakdownDomainId}
+        onSelectDomain={setBreakdownDomainId}
+      />
+
+      {/* SECTION 6 — Personalized Next Steps ("Your Next Focus") */}
+      <NextFocusSection recommendations={recommendations} />
+
+      {/* Subtle Platform Footer Navigation */}
+      <div className="sd-dash-footer">
+        <Link to="/" className="pf-btn-secondary">
+          <Compass size={14} />
+          <span>Platform Overview</span>
+        </Link>
+        <span className="sd-dash-footer-note">
+          All progress, quiz scores, and activity logs persist locally in your browser without
+          simulated metrics.
+        </span>
+      </div>
+    </motion.div>
   );
 };

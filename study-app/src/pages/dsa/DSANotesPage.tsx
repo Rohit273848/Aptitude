@@ -1,27 +1,26 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { getDSATopicById } from '../../data/dsaRegistry';
 import { DSAHeader } from '../../components/dsa/DSAHeader';
-// import { VerticalTimelineNav } from '../../components/dsa/VerticalTimelineNav';
 import { ExplanationBlock } from '../../components/dsa/ExplanationBlock';
 import { ProblemCard, ProblemCardData } from '../../components/dsa/ProblemCard';
 import { DryRunVisualizer } from '../../components/dsa/DryRunVisualizer';
 import { RevisionPanel } from '../../components/dsa/RevisionPanel';
 import { MarkdownRenderer } from '../../components/dsa/MarkdownRenderer';
-import { KaTeXMath } from '../../components/KaTeXMath';
+import { TOCItem } from '../../components/dsa/TableOfContents';
+import { NotesLayout } from '../../components/notes/NotesLayout';
 import {
-  BookOpen,
   Code2,
   FileText,
   Sparkles,
-  CheckCircle,
   CheckCircle2,
-  HelpCircle,
   AlertCircle,
-  Layers,
-  ArrowRight,
   ArrowUp,
   Award,
-  LayoutDashboard
+  LayoutDashboard,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
 interface DSANotesPageProps {
@@ -41,10 +40,25 @@ export const DSANotesPage: React.FC<DSANotesPageProps> = ({
   const isGreedy = topic?.id === 'dsa-greedy-algorithms';
   const [expandAll, setExpandAll] = useState(false);
   const [viewMode, setViewMode] = useState<'interactive' | 'markdown'>(isGreedy ? 'interactive' : 'markdown');
+  const [tocItems, setTocItems] = useState<TOCItem[]>([]);
+  const [copiedMd, setCopiedMd] = useState(false);
+
+  const handleTOCParsed = useCallback((items: TOCItem[]) => {
+    setTocItems(items);
+  }, []);
 
   useEffect(() => {
     setViewMode(isGreedy ? 'interactive' : 'markdown');
+    setTocItems([]);
   }, [topicId, isGreedy]);
+
+  const handleCopyMarkdown = () => {
+    if (!topic?.markdownContent) return;
+    navigator.clipboard.writeText(topic.markdownContent).then(() => {
+      setCopiedMd(true);
+      setTimeout(() => setCopiedMd(false), 1800);
+    });
+  };
 
   if (!topic) {
     return (
@@ -385,186 +399,181 @@ class Solution {
   };
 
   return (
-    <div className="dsa-learning-page-container">
-      {/* Top Header */}
-      <DSAHeader
-        title={topic.title}
-        category={topic.category}
-        difficulty={topic.difficulty}
-        estimatedTime={topic.estimatedTime}
-        problemCount={topic.problemCount}
-        summary={topic.summary}
-        sourceFile={`docs/dsa/${topic.slug}.md`}
-        isCompleted={isCompleted}
-        onToggleComplete={onToggleComplete}
-        expandAll={expandAll}
-        onToggleExpandAll={() => setExpandAll(prev => !prev)}
-      />
-
-      {/* View Mode Switcher: Only displayed for Greedy or when interactive components exist */}
-      {isGreedy && (
-        <div className="dsa-view-mode-bar">
-          <div className="view-mode-tabs">
+    <NotesLayout
+      topicId={topic.id}
+      tocItems={viewMode === 'markdown' ? tocItems : undefined}
+      isCompleted={isCompleted}
+      onToggleComplete={onToggleComplete}
+      toolbarLeft={
+        isGreedy ? (
+          <>
             <button
               type="button"
-              className={`view-mode-btn ${viewMode === 'interactive' ? 'active' : ''}`}
+              className={`pf-tool-btn ${viewMode === 'interactive' ? 'is-active' : ''}`}
               onClick={() => setViewMode('interactive')}
             >
-              <Sparkles size={15} />
-              <span>Interactive Learning Platform</span>
+              <Sparkles size={13} />
+              <span>Interactive</span>
             </button>
             <button
               type="button"
-              className={`view-mode-btn ${viewMode === 'markdown' ? 'active' : ''}`}
+              className={`pf-tool-btn ${viewMode === 'markdown' ? 'is-active' : ''}`}
               onClick={() => setViewMode('markdown')}
             >
-              <FileText size={15} />
-              <span>Raw GitHub Markdown Document</span>
+              <FileText size={13} />
+              <span>Markdown Notes</span>
             </button>
-          </div>
-        </div>
-      )}
+          </>
+        ) : undefined
+      }
+      toolbarRight={
+        viewMode === 'interactive' && isGreedy ? (
+          <button
+            type="button"
+            className="pf-tool-btn"
+            onClick={() => setExpandAll(prev => !prev)}
+          >
+            {expandAll ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            <span>{expandAll ? 'Collapse Solutions' : 'Expand Solutions'}</span>
+          </button>
+        ) : (
+          <button type="button" className="pf-tool-btn" onClick={handleCopyMarkdown}>
+            {copiedMd ? <Check size={13} color="var(--status-ready-text)" /> : <Copy size={13} />}
+            <span>{copiedMd ? 'Copied' : 'Copy MD'}</span>
+          </button>
+        )
+      }
+    >
+      <div className="dsa-learning-page-container">
+        {/* Top Header */}
+        <DSAHeader
+          title={topic.title}
+          category={topic.category}
+          difficulty={topic.difficulty}
+          estimatedTime={topic.estimatedTime}
+          problemCount={topic.problemCount}
+          summary={topic.summary}
+          sourceFile={`docs/dsa/${topic.slug}.md`}
+          isCompleted={isCompleted}
+          onToggleComplete={onToggleComplete}
+          expandAll={expandAll}
+          onToggleExpandAll={() => setExpandAll(prev => !prev)}
+        />
 
-      {/* Main Full-Width Learning Layout */}
-      <div className="dsa-main-layout">
-        {/* Center Main Learning Column - spans 100% full width */}
-        <div className="dsa-center-content">
-          {isGreedy && viewMode === 'interactive' ? (
-            <>
-              {/* Section 1: Core Intuition */}
-              <section id="core-intuition" style={{ marginBottom: '2.5rem' }}>
-                <div className="section-title-bar">
-                  <Sparkles size={20} color="var(--primary-action)" />
-                  <h2>1. Core Intuition & The Greedy Philosophy</h2>
+        {/* Main Full-Width Learning Layout */}
+        <div className="dsa-main-layout">
+          <div className="dsa-center-content">
+            {isGreedy && viewMode === 'interactive' ? (
+              <>
+                {/* Section 1: Core Intuition */}
+                <section id="core-intuition" style={{ marginBottom: '2.5rem' }}>
+                  <div className="section-title-bar">
+                    <Sparkles size={18} color="var(--primary-action)" />
+                    <h2>1. Core Intuition &amp; The Greedy Philosophy</h2>
+                  </div>
+                  <ExplanationBlock />
+                </section>
+
+                {/* Section 2: Problems Covered */}
+                <section id="problems-section" style={{ marginBottom: '2.5rem' }}>
+                  <div className="section-title-bar">
+                    <Code2 size={18} color="var(--primary-action)" />
+                    <h2>2. Core Placement Coding Problems (Step-by-Step + Java)</h2>
+                  </div>
+
+                  <div className="problems-stack">
+                    <ProblemCard data={problem1Data} isForceExpanded={expandAll} />
+                    <ProblemCard data={problem2Data} isForceExpanded={expandAll} />
+                    <ProblemCard data={problem3Data} isForceExpanded={expandAll} />
+                    <ProblemCard data={problem4Data} isForceExpanded={expandAll} />
+                  </div>
+                </section>
+
+                {/* Section 3: Interactive Dry-Run Simulator */}
+                <section id="interactive-visualizer" style={{ marginBottom: '2.5rem' }}>
+                  <DryRunVisualizer problems={topic.problems} />
+                </section>
+
+                {/* Section 4: Revision & Interview Takeaways */}
+                <section id="revision-panel" style={{ marginBottom: '2.5rem' }}>
+                  <RevisionPanel />
+                </section>
+              </>
+            ) : (
+              /* Comprehensive Rendered Markdown Notes Mode */
+              <div className="dsa-markdown-view-wrapper">
+                <div className="markdown-source-banner">
+                  <FileText size={15} color="var(--primary-action)" />
+                  <span>
+                    Source: <code>docs/dsa/{topic.slug}.md</code>
+                  </span>
                 </div>
-                <ExplanationBlock />
-              </section>
+                <MarkdownRenderer content={topic.markdownContent} onTOCParsed={handleTOCParsed} />
+              </div>
+            )}
 
-              {/* Section 2: Problems Covered */}
-              <section id="problems-section" style={{ marginBottom: '2.5rem' }}>
-                <div className="section-title-bar">
-                  <Code2 size={20} color="var(--primary-action)" />
-                  <h2>2. Core Placement Coding Problems (Step-by-Step + Java)</h2>
+            {/* Clean Editorial Completion Card */}
+            <div className={`dsa-completion-card ${isCompleted ? 'completed-state' : ''}`}>
+              <div className="completion-badge-circle">
+                {isCompleted ? (
+                  <CheckCircle2 size={28} className="completion-icon completed" />
+                ) : (
+                  <Award size={28} className="completion-icon" />
+                )}
+              </div>
+
+              <div className="completion-text-block">
+                <div className="completion-status-pill">
+                  <span>{isCompleted ? 'Topic Completed' : 'Study Milestone'}</span>
                 </div>
-
-                <div className="problems-stack">
-                  <ProblemCard data={problem1Data} isForceExpanded={expandAll} />
-                  <ProblemCard data={problem2Data} isForceExpanded={expandAll} />
-                  <ProblemCard data={problem3Data} isForceExpanded={expandAll} />
-                  <ProblemCard data={problem4Data} isForceExpanded={expandAll} />
-                </div>
-              </section>
-
-              {/* Section 3: Interactive Dry-Run Simulator */}
-              <section id="interactive-visualizer" style={{ marginBottom: '2.5rem' }}>
-                <DryRunVisualizer problems={topic.problems} />
-              </section>
-
-              {/* Section 4: Revision & Interview Takeaways */}
-              <section id="revision-panel" style={{ marginBottom: '2.5rem' }}>
-                <RevisionPanel />
-              </section>
-            </>
-          ) : (
-            /* Comprehensive Rendered Markdown Notes Mode */
-            <div className="dsa-markdown-view-wrapper">
-              <div className="markdown-source-banner">
-                <FileText size={16} color="var(--primary-action)" />
-                <span>
-                  Viewing verified master notes from <code>docs/dsa/{topic.slug}.md</code>.
-                </span>
+                <h3 className="completion-headline">
+                  {isCompleted
+                    ? `${topic.title} marked as completed`
+                    : `Finished studying ${topic.title}?`}
+                </h3>
+                <p className="completion-subtext">
+                  {isCompleted
+                    ? 'Your syllabus completion is saved locally. Revisit anytime or continue to the next module.'
+                    : 'Mark this module as completed to keep your syllabus progress accurate.'}
+                </p>
               </div>
-              <MarkdownRenderer content={topic.markdownContent} />
-            </div>
-          )}
 
-          {/* Enhanced DSA Completion Card */}
-          <div className={`dsa-completion-card ${isCompleted ? 'completed-state' : ''}`}>
-            <div className="completion-card-glow" aria-hidden="true" />
+              <div className="completion-actions-row">
+                <button
+                  type="button"
+                  className={`dsa-completion-toggle-btn ${isCompleted ? 'completed' : ''}`}
+                  onClick={onToggleComplete}
+                >
+                  <CheckCircle2 size={16} />
+                  <span>{isCompleted ? 'Completed' : 'Mark Topic as Completed'}</span>
+                </button>
 
-            <div className="completion-badge-circle">
-              {isCompleted ? (
-                <CheckCircle2 size={32} className="completion-icon completed" />
-              ) : (
-                <Award size={32} className="completion-icon" />
-              )}
-            </div>
-
-            <div className="completion-text-block">
-              <div className="completion-status-pill">
-                <Sparkles size={13} />
-                <span>{isCompleted ? 'Topic Verified & Mastered' : 'Placement Milestone'}</span>
-              </div>
-              <h3 className="completion-headline">
-                {isCompleted
-                  ? `You've Mastered ${topic.title}! 🎉`
-                  : `Ready to Conquer ${topic.title} in Interviews?`}
-              </h3>
-              <p className="completion-subtext">
-                {isCompleted
-                  ? `All core patterns, mathematical invariants, step-by-step dry runs, and verified Java implementations for ${topic.title} have been studied and recorded in your syllabus progress.`
-                  : 'Mark this lesson as completed to record your hands-on placement preparation progress in your dashboard.'}
-              </p>
-            </div>
-
-            {/* Achievement Highlights */}
-            <div className="completion-highlights-row">
-              <div className="highlight-pill">
-                <Code2 size={13} color="var(--primary-action)" />
-                <span>{topic.problemCount} Problems Mastered</span>
-              </div>
-              <div className="highlight-pill">
-                <CheckCircle2 size={13} color="var(--primary-action)" />
-                <span>Java Invariants Verified</span>
-              </div>
-              <div className="highlight-pill">
-                <Sparkles size={13} color="var(--secondary-accent)" />
-                <span>Placement Heuristics Ready</span>
-              </div>
-            </div>
-
-            {/* Action Buttons Row */}
-            <div className="completion-actions-row">
-              <button
-                type="button"
-                className={`dsa-completion-toggle-btn ${isCompleted ? 'completed' : ''}`}
-                onClick={onToggleComplete}
-              >
-                <CheckCircle2 size={18} />
-                <span>{isCompleted ? 'Completed & Mastered ✓' : 'Mark Topic as Completed'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="dsa-secondary-action-btn"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                title="Scroll back to top of lesson"
-              >
-                <ArrowUp size={16} />
-                <span>Back to Top</span>
-              </button>
-
-              {onGoHome && (
                 <button
                   type="button"
                   className="dsa-secondary-action-btn"
-                  onClick={onGoHome}
-                  title="Return to Study Dashboard"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  title="Scroll back to top of lesson"
                 >
-                  <LayoutDashboard size={16} />
-                  <span>Dashboard</span>
+                  <ArrowUp size={15} />
+                  <span>Back to Top</span>
                 </button>
-              )}
+
+                {onGoHome && (
+                  <button
+                    type="button"
+                    className="dsa-secondary-action-btn"
+                    onClick={onGoHome}
+                    title="Return to Study Workspace"
+                  >
+                    <LayoutDashboard size={15} />
+                    <span>Workspace</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Hover-Based Minimal Vertical Contents Timeline Navigation */}
-      {/* <VerticalTimelineNav
-        markdownContent={topic.markdownContent}
-        topicTitle={topic.title}
-      /> */}
-    </div>
+    </NotesLayout>
   );
 };

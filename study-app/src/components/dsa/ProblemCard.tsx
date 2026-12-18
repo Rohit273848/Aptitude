@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CodeBlock } from './CodeBlock';
 import { ComplexityCard } from './ComplexityCard';
 import { KaTeXMath } from '../KaTeXMath';
@@ -81,8 +82,16 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
       </header>
 
       {/* Expandable Problem Body */}
-      {isExpanded && (
-        <div className="dsa-problem-body">
+      <AnimatePresence initial={false}>
+        {isExpanded && (
+          <motion.div
+            className="dsa-problem-body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            style={{ overflow: 'hidden' }}
+          >
           {/* Summary */}
           <p className="problem-lead-summary">{data.summary}</p>
 
@@ -169,12 +178,16 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
           {/* Common Placement Traps */}
           {data.interviewTrap && (
             <div className="callout-block warning" style={{ marginTop: '1.2rem' }}>
-              <div className="callout-card-title">⚠️ Placement OA Trap to Avoid</div>
+              <div className="callout-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <AlertTriangle size={15} />
+                <span>Placement OA Trap to Avoid</span>
+              </div>
               <p>{data.interviewTrap}</p>
             </div>
           )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </article>
   );
 };

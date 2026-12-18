@@ -1,14 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import { getSQLTopicById } from '../../data/sqlRegistry';
 import { MarkdownRenderer } from '../../components/dsa/MarkdownRenderer';
-import { TableOfContents, TOCItem } from '../../components/dsa/TableOfContents';
+import { TOCItem } from '../../components/dsa/TableOfContents';
+import { NotesLayout } from '../../components/notes/NotesLayout';
 import {
   Database,
   FileText,
   ListChecks,
   Copy,
   Check,
-  ListTree,
   Hash
 } from 'lucide-react';
 
@@ -31,21 +31,10 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
   );
   const [copied, setCopied] = useState(false);
   const [tocItems, setTocItems] = useState<TOCItem[]>([]);
-  const [isTocOpen, setIsTocOpen] = useState(false);
-  const [activeTocId, setActiveTocId] = useState('');
 
   const handleTOCParsed = useCallback((items: TOCItem[]) => {
     setTocItems(items);
   }, []);
-
-  const handleSelectTocItem = (id: string) => {
-    setActiveTocId(id);
-    setIsTocOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
 
   if (!topic) {
     return (
@@ -73,13 +62,44 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
   };
 
   return (
-    <div className="lesson-page-container" style={{ maxWidth: '1120px', margin: '0 auto', paddingBottom: '4rem' }}>
+    <NotesLayout
+      topicId={topic.id}
+      tocItems={viewMode === 'markdown' ? tocItems : undefined}
+      isCompleted={isCompleted}
+      onToggleComplete={onToggleComplete}
+      toolbarLeft={
+        <>
+          <button
+            type="button"
+            className={`pf-tool-btn ${viewMode === 'markdown' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('markdown')}
+          >
+            <FileText size={13} />
+            <span>Study Notes</span>
+          </button>
+          <button
+            type="button"
+            className={`pf-tool-btn ${viewMode === 'syllabus' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('syllabus')}
+          >
+            <ListChecks size={13} />
+            <span>Syllabus &amp; Practice Questions</span>
+          </button>
+        </>
+      }
+      toolbarRight={
+        hasNotes ? (
+          <button type="button" className="pf-tool-btn" onClick={copyMarkdown}>
+            {copied ? <Check size={13} color="var(--status-ready-text)" /> : <Copy size={13} />}
+            <span>{copied ? 'Copied' : 'Copy MD'}</span>
+          </button>
+        ) : undefined
+      }
+    >
+    <div className="lesson-page-container" style={{ paddingBottom: '2rem' }}>
       {/* Header Banner */}
-      <div className="lesson-page-header" style={{ marginBottom: '1.75rem' }}>
-        <div
-          className="lesson-meta-bar"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}
-        >
+      <div className="lesson-page-header">
+        <div className="lesson-meta-bar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
               style={{
@@ -87,131 +107,56 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
                 alignItems: 'center',
                 gap: '0.35rem',
                 fontSize: '0.74rem',
-                fontWeight: 700,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
-                background: 'rgba(13, 148, 136, 0.14)',
-                color: '#0d9488'
+                fontWeight: 600,
+                padding: '0.2rem 0.55rem',
+                borderRadius: '4px',
+                background: 'var(--primary-action-light)',
+                border: '1px solid rgba(139, 92, 246, 0.3)',
+                color: 'var(--accent-text)'
               }}
             >
               <Database size={12} /> SQL &bull; {topic.category}
             </span>
             <span className="subject-difficulty-tag">{topic.difficulty}</span>
             {topic.questionNumbers && (
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontFamily: 'var(--font-mono)' }}>
                 <Hash size={12} /> Questions {topic.questionNumbers}
               </span>
             )}
           </div>
-
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.86rem', fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={isCompleted}
-              onChange={onToggleComplete}
-              style={{ width: '17px', height: '17px', accentColor: 'var(--primary-action)' }}
-            />
-            <span>{isCompleted ? 'Completed ✓' : 'Mark as Completed'}</span>
-          </label>
         </div>
 
-        <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2.1rem)', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.5rem', lineHeight: 1.25 }}>
-          {topic.title}
-        </h1>
-        <p style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '850px' }}>
+        <h1>{topic.title}</h1>
+        <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '72ch', marginTop: '0.5rem' }}>
           {topic.summary}
         </p>
-      </div>
-
-      {/* View Mode Controls Bar */}
-      <div
-        className="lesson-controls-bar"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          padding: '0.75rem 1rem',
-          background: 'var(--bg-surface)',
-          borderRadius: 'var(--radius-md)',
-          border: '1px solid var(--border-subtle)',
-          marginBottom: '2rem'
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className={`lesson-control-btn ${viewMode === 'markdown' ? 'active' : ''}`}
-            onClick={() => setViewMode('markdown')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}
-          >
-            <FileText size={14} />
-            <span>Study Notes</span>
-          </button>
-          <button
-            type="button"
-            className={`lesson-control-btn ${viewMode === 'syllabus' ? 'active' : ''}`}
-            onClick={() => setViewMode('syllabus')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}
-          >
-            <ListChecks size={14} />
-            <span>Syllabus &amp; Practice Questions</span>
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {viewMode === 'markdown' && tocItems.length > 0 && (
-            <button
-              type="button"
-              className="lesson-control-btn"
-              onClick={() => setIsTocOpen(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem' }}
-            >
-              <ListTree size={14} />
-              <span>Contents ({tocItems.filter(i => i.level <= 2).length})</span>
-            </button>
-          )}
-          {hasNotes && (
-            <button
-              type="button"
-              className="lesson-control-btn"
-              onClick={copyMarkdown}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem' }}
-              title="Copy markdown notes to clipboard"
-            >
-              {copied ? <Check size={14} color="var(--primary-action)" /> : <Copy size={14} />}
-              <span>{copied ? 'Copied!' : 'Copy Markdown'}</span>
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Main Content */}
       {viewMode === 'markdown' ? (
         hasNotes ? (
-          <div style={{ background: 'var(--bg-surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
+          <div>
             <MarkdownRenderer content={topic.markdownContent || ''} onTOCParsed={handleTOCParsed} />
           </div>
         ) : (
-          <div style={{ background: 'var(--bg-surface)', padding: '2.5rem 2rem', borderRadius: 'var(--radius-lg)', border: '1.5px dashed var(--border-control)', textAlign: 'center' }}>
-            <Database size={32} color="#0d9488" style={{ margin: '0 auto 0.75rem' }} />
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.4rem' }}>
+          <div style={{ background: 'var(--bg-secondary)', padding: '2.5rem 2rem', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-control)', textAlign: 'center' }}>
+            <Database size={28} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem' }} />
+            <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', marginBottom: '0.4rem' }}>
               Notes Pending for {topic.title}
             </h3>
-            <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', maxWidth: '520px', margin: '0 auto' }}>
-              Detailed SQL notes for this topic have not been added yet. Switch to the Syllabus &amp; Practice Questions tab to review the planned subtopics and questions.
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '520px', margin: '0 auto' }}>
+              Detailed SQL notes for this topic have not been added yet. Switch to Syllabus &amp; Practice Questions to review the scoped subtopics and practice questions.
             </p>
           </div>
         )
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Topics to Cover */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <ListChecks size={18} color="#0d9488" /> Topics to Cover
+          <div style={{ background: 'var(--bg-secondary)', padding: '1.4rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+            <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <ListChecks size={17} color="var(--primary-action)" /> Topics to Cover
             </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.65rem' }}>
               {topic.topicsToCover.map((item, idx) => (
                 <div
                   key={idx}
@@ -220,14 +165,14 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
                     alignItems: 'flex-start',
                     gap: '0.55rem',
                     padding: '0.65rem 0.85rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-secondary)',
-                    fontSize: '0.88rem',
-                    color: 'var(--text-main)',
-                    fontWeight: 500
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '0.86rem',
+                    color: 'var(--text-body)'
                   }}
                 >
-                  <span style={{ color: '#0d9488', fontWeight: 700, minWidth: '20px' }}>{idx + 1}.</span>
+                  <span style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 600, minWidth: '20px' }}>{idx + 1}.</span>
                   <span>{item}</span>
                 </div>
               ))}
@@ -236,11 +181,11 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
 
           {/* Practice Questions */}
           {topic.practiceQuestions.length > 0 && (
-            <div style={{ background: 'var(--bg-surface)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Hash size={18} color="#0d9488" /> Practice Questions
+            <div style={{ background: 'var(--bg-secondary)', padding: '1.4rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+              <h3 style={{ fontSize: '1.08rem', fontWeight: 650, color: 'var(--text-main)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Hash size={17} color="var(--primary-action)" /> Practice Questions
               </h3>
-              <div style={{ overflowX: 'auto' }}>
+              <div className="editorial-table-wrapper">
                 <table className="editorial-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr>
@@ -251,7 +196,7 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
                   <tbody>
                     {topic.practiceQuestions.map(q => (
                       <tr key={q.no}>
-                        <td style={{ fontWeight: 700, color: '#0d9488' }}>{q.no}</td>
+                        <td style={{ fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-text)' }}>{q.no}</td>
                         <td>{q.question}</td>
                       </tr>
                     ))}
@@ -262,15 +207,7 @@ export const SQLNotesPage: React.FC<SQLNotesPageProps> = ({
           )}
         </div>
       )}
-
-      {/* Slide-out Table of Contents Drawer */}
-      <TableOfContents
-        items={tocItems}
-        activeId={activeTocId}
-        onSelectItem={handleSelectTocItem}
-        isOpen={isTocOpen}
-        onClose={() => setIsTocOpen(false)}
-      />
     </div>
+    </NotesLayout>
   );
 };
