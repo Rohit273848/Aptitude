@@ -21,7 +21,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Server,
-  Container
+  Container,
+  Database
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -58,6 +59,8 @@ const getSubjectIcon = (subjectId: string, size = 17) => {
       return <Server size={size} aria-hidden="true" />;
     case 'devops-cloud-containers':
       return <Container size={size} aria-hidden="true" />;
+    case 'sql-databases':
+      return <Database size={size} aria-hidden="true" />;
     default:
       return <BookOpen size={size} aria-hidden="true" />;
   }
@@ -168,6 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const dsaSubjects = filteredSyllabus.filter(s => s.section === 'DSA');
   const systemDesignSubjects = filteredSyllabus.filter(s => s.section === 'System Design');
   const devopsSubjects = filteredSyllabus.filter(s => s.section === 'DevOps');
+  const sqlSubjects = filteredSyllabus.filter(s => s.section === 'SQL');
 
   const handleSelectTopicWrapper = (topicId: string) => {
     onSelectTopic(topicId);
@@ -383,7 +387,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Dashboard Link Row */}
       <div className="sidebar-home-link-row">
         <Link
-          to="/"
+          to="/platform"
           className={`sidebar-dashboard-nav-btn ${!selectedTopicId ? 'active' : ''}`}
           onClick={handleGoHomeWrapper}
           style={{ textDecoration: 'none' }}
@@ -468,6 +472,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="sidebar-section-list">
                   {devopsSubjects.map(subject => renderSubject(subject))}
+                </div>
+              </>
+            )}
+
+            {/* SQL & Databases Section Heading */}
+            {sqlSubjects.length > 0 && (
+              <>
+                <div className="sidebar-section-divider" style={{ marginTop: '1.25rem' }}>
+                  <span className="sidebar-section-label">SQL &amp; Databases</span>
+                  <span className="sidebar-section-badge sql">SQL</span>
+                </div>
+                <div className="sidebar-section-list">
+                  {sqlSubjects.map(subject => renderSubject(subject))}
                 </div>
               </>
             )}

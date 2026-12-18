@@ -80,9 +80,9 @@ export const Header: React.FC<HeaderProps> = ({
           <Link
             to="/"
             className="brand-button"
-            onClick={onGoHome}
-            aria-label="Return to ReadyForPlac Dashboard"
-            title="ReadyForPlac Study Hub"
+            onClick={() => onSearchChange('')}
+            aria-label="Return to ReadyForPlac Home"
+            title="ReadyForPlac Home"
             style={{ textDecoration: 'none' }}
           >
             <div className="brand-logo-emblem" aria-hidden="true">
@@ -90,14 +90,14 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <div className="brand-text-group">
               <div className="brand-title-row">
-                <span className="brand-title-main">TCS NQT</span>
+                <span className="brand-title-main">ReadyForPlac</span>
                 <span className="brand-status-tag">
                   <span className="status-dot-pulse" aria-hidden="true" />
-                  Prep Hub
+                  Placement Hub
                 </span>
               </div>
               <div className="brand-subtext desktop-only">
-                Numerical &bull; Reasoning &bull; Verbal &bull; Advance
+                Aptitude &bull; DSA &bull; System Design &bull; DevOps
               </div>
             </div>
           </Link>

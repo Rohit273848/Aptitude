@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { syllabusData, findTopicById, getAllTopics } from './data/syllabusData';
@@ -12,24 +12,49 @@ import {
   normalizePathname
 } from './data/seoRoutes';
 import { SEO } from './components/SEO';
-import { BreadcrumbItem, Topic } from './types/syllabus';
+import { BreadcrumbItem } from './types/syllabus';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Breadcrumbs } from './components/Breadcrumbs';
 import { Dashboard } from './components/Dashboard';
-import { PercentageView } from './components/PercentageView';
-import { TSDView } from './components/TSDView';
-import { TimeWorkView } from './components/TimeWorkView';
-import { RatioView } from './components/RatioView';
-import { ProfitLossView } from './components/ProfitLossView';
-import { NumberSystemView } from './components/NumberSystemView';
 import { EmptyTopicView } from './components/EmptyTopicView';
 import { AddNotesModal } from './components/AddNotesModal';
-import { DSANotesPage } from './components/dsa/DSANotesPage';
-import { SystemDesignNotesPage } from './pages/SystemDesign/SystemDesignNotesPage';
-import { DevOpsNotesPage } from './pages/DevOps/DevOpsNotesPage';
 import { TopicNavigationFooter } from './components/TopicNavigationFooter';
-import { ArrowRight, Check, Search, Sparkles } from 'lucide-react';
+import { LandingPage } from './pages/LandingPage';
+import { ArrowRight } from 'lucide-react';
+
+const PercentageView = lazy(() =>
+  import('./components/PercentageView').then(m => ({ default: m.PercentageView }))
+);
+const TSDView = lazy(() =>
+  import('./components/TSDView').then(m => ({ default: m.TSDView }))
+);
+const TimeWorkView = lazy(() =>
+  import('./components/TimeWorkView').then(m => ({ default: m.TimeWorkView }))
+);
+const RatioView = lazy(() =>
+  import('./components/RatioView').then(m => ({ default: m.RatioView }))
+);
+const ProfitLossView = lazy(() =>
+  import('./components/ProfitLossView').then(m => ({ default: m.ProfitLossView }))
+);
+const NumberSystemView = lazy(() =>
+  import('./components/NumberSystemView').then(m => ({ default: m.NumberSystemView }))
+);
+const DSANotesPage = lazy(() =>
+  import('./components/dsa/DSANotesPage').then(m => ({ default: m.DSANotesPage }))
+);
+const SystemDesignNotesPage = lazy(() =>
+  import('./pages/SystemDesign/SystemDesignNotesPage').then(m => ({
+    default: m.SystemDesignNotesPage
+  }))
+);
+const DevOpsNotesPage = lazy(() =>
+  import('./pages/DevOps/DevOpsNotesPage').then(m => ({ default: m.DevOpsNotesPage }))
+);
+const SQLNotesPage = lazy(() =>
+  import('./pages/SQL/SQLNotesPage').then(m => ({ default: m.SQLNotesPage }))
+);
 
 const STORAGE_KEY = 'tcs_nqt_completed_topics';
 const SIDEBAR_COLLAPSED_KEY = 'tcs_nqt_sidebar_collapsed';
@@ -40,11 +65,12 @@ export const App: React.FC = () => {
   const navigate = useNavigate();
   const normalizedPath = normalizePathname(location.pathname);
   const isHomePath = normalizedPath === '/';
+  const isWorkspacePath = normalizedPath === '/platform' || normalizedPath === '/dashboard';
   const selectedTopicId = useMemo(
-    () => (isHomePath ? null : getTopicIdFromPath(normalizedPath)),
-    [isHomePath, normalizedPath]
+    () => (isHomePath || isWorkspacePath ? null : getTopicIdFromPath(normalizedPath)),
+    [isHomePath, isWorkspacePath, normalizedPath]
   );
-  const isNotFoundRoute = !isHomePath && !selectedTopicId;
+  const isNotFoundRoute = !isHomePath && !isWorkspacePath && !selectedTopicId;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddNotesModalOpen, setIsAddNotesModalOpen] = useState(false);
@@ -99,7 +125,7 @@ export const App: React.FC = () => {
     const captureTrigger = (e: Event) => {
       const target = e.target as HTMLElement | null;
       const trigger = target?.closest(
-        '.sidebar-topic-item, .featured-lesson-card, .priority-item-card, .dark-hero-action-btn, .search-result-item, .topic-nav-btn'
+        '.sidebar-topic-item, .featured-lesson-card, .priority-item-card, .dark-hero-action-btn, .search-result-item, .topic-nav-btn, .student-index-link'
       ) as HTMLElement | null;
       if (trigger && typeof trigger.getBoundingClientRect === 'function') {
         lastTriggerRef.current = {
@@ -240,6 +266,13 @@ export const App: React.FC = () => {
     setIsMobileSidebarOpen(false);
   };
 
+  // Reset scroll to top on path navigation (unless navigating to a hash anchor)
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [normalizedPath, location.hash]);
+
   // Lock background body scroll when mobile sidebar drawer is open
   useEffect(() => {
     if (isMobileSidebarOpen) {
@@ -305,8 +338,8 @@ export const App: React.FC = () => {
   };
 
   const handleGoHome = () => {
-    if (normalizePathname(location.pathname) !== '/') {
-      navigate('/');
+    if (normalizePathname(location.pathname) !== '/platform') {
+      navigate('/platform');
     }
     setSearchQuery('');
     setIsMobileSidebarOpen(false);
@@ -330,7 +363,7 @@ export const App: React.FC = () => {
 
   // Breadcrumbs
   const breadcrumbItems = useMemo<BreadcrumbItem[]>(() => {
-    if (isHomePath) {
+    if (isHomePath || isWorkspacePath) {
       return [{ label: 'Dashboard', type: 'home' }];
     }
 
@@ -355,7 +388,7 @@ export const App: React.FC = () => {
       { label: found.group.title },
       { label: found.topic.title, type: 'topic', id: found.topic.id }
     ];
-  }, [isHomePath, isNotFoundRoute, selectedTopicId]);
+  }, [isHomePath, isWorkspacePath, isNotFoundRoute, selectedTopicId]);
 
   // Current topic detail
   const currentTopicData = selectedTopicId ? findTopicById(selectedTopicId) : null;
@@ -386,7 +419,7 @@ export const App: React.FC = () => {
     if (searchQuery.trim()) {
       return {
         title: `Search: ${searchQuery.trim()} | ${SITE_NAME}`,
-        description: `Search results on ${SITE_NAME} for TCS NQT aptitude, DSA, System Design, and DevOps study notes.`,
+        description: `Search results on ${SITE_NAME} for aptitude, DSA, System Design, and DevOps study notes.`,
         pathname: normalizedPath,
         robots: 'noindex, follow' as const,
         ogType: 'website' as const
@@ -396,7 +429,7 @@ export const App: React.FC = () => {
     if (isNotFoundRoute) {
       return {
         title: `Page Not Found | ${SITE_NAME}`,
-        description: `The requested study page could not be found on ${SITE_NAME}. Browse TCS NQT aptitude, DSA, System Design, and Docker guides.`,
+        description: `The requested study page could not be found on ${SITE_NAME}. Browse aptitude, DSA, System Design, and Docker guides.`,
         pathname: normalizedPath,
         robots: 'noindex, follow' as const,
         ogType: 'website' as const
@@ -409,7 +442,7 @@ export const App: React.FC = () => {
       const description =
         topicSEO?.description ||
         currentTopicData.topic.summary ||
-        `Study ${currentTopicData.topic.title} on ${SITE_NAME} for TCS NQT and placement preparation.`;
+        `Study ${currentTopicData.topic.title} on ${SITE_NAME} for campus placement preparation.`;
       const canonical = getCanonicalUrl(normalizedPath);
 
       const breadcrumbSchema = {
@@ -455,10 +488,20 @@ export const App: React.FC = () => {
       };
     }
 
+    if (isWorkspacePath) {
+      return {
+        title: `Study Workspace & Syllabus Index | ${SITE_NAME}`,
+        description: `Browse all live Aptitude, DSA, System Design, and Docker notes and track study progress on ${SITE_NAME}.`,
+        pathname: '/platform',
+        robots: 'index, follow' as const,
+        ogType: 'website' as const
+      };
+    }
+
     return {
-      title: 'ReadyForPlac | TCS NQT Aptitude and Placement Preparation',
+      title: 'ReadyForPlac | Placement Preparation, Aptitude, DSA & System Design',
       description:
-        'Prepare for TCS NQT and campus placements with interactive Quantitative Aptitude formulas, DSA guides, System Design (HLD) notes, and Docker tutorials on ReadyForPlac.',
+        'Prepare for campus placements and tech interviews with interactive Quantitative Aptitude formulas, DSA guides, System Design (HLD) notes, and Docker tutorials on ReadyForPlac.',
       pathname: '/',
       robots: 'index, follow' as const,
       ogType: 'website' as const,
@@ -477,7 +520,16 @@ export const App: React.FC = () => {
         }
       ]
     };
-  }, [searchQuery, isNotFoundRoute, selectedTopicId, currentTopicData, normalizedPath]);
+  }, [searchQuery, isNotFoundRoute, isWorkspacePath, selectedTopicId, currentTopicData, normalizedPath]);
+
+  if (isHomePath) {
+    return (
+      <>
+        <SEO {...seoProps} />
+        <LandingPage completedTopics={completedTopics} />
+      </>
+    );
+  }
 
   return (
     <div className="app-layout">
@@ -605,165 +657,182 @@ export const App: React.FC = () => {
                       </div>
                     );
                   })}
+                </div>
+              )}
             </div>
-          )}
-      </div>
-      ) : isNotFoundRoute ? (
-      <div style={{ padding: '3.5rem 2rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.75rem' }}>
-          404 — Page Not Found
-        </h1>
-        <p style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          The URL <code>{normalizedPath}</code> does not match any published study module on ReadyForPlac.
-        </p>
-        <Link to="/" className="add-notes-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-          Return to Homepage
-        </Link>
-      </div>
-      ) : !selectedTopicId ? (
-      /* Home / Modern Dashboard View */
-      <Dashboard
-        syllabus={syllabusData}
-        onSelectTopic={handleSelectTopic}
-        onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
-        completedTopics={completedTopics}
-      />
-      ) : (
-      <div
-        key={selectedTopicId}
-        className="topic-open-stage"
-        style={
-          {
-            '--topic-origin-x': `${topicOriginOffset.x}px`,
-            '--topic-origin-y': `${topicOriginOffset.y}px`
-          } as React.CSSProperties
-        }
-      >
-        {currentTopicData && (currentTopicData.subject.section === 'DSA' || currentTopicData.topic.id.startsWith('dsa-')) && currentTopicData.topic.status === 'ready' ? (
-          /* Dedicated Dynamic DSA Learning Page */
-          <DSANotesPage
-            topicId={currentTopicData.topic.id}
-            isCompleted={completedTopics.includes(currentTopicData.topic.id)}
-            onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
-            onGoHome={handleGoHome}
-          />
-        ) : currentTopicData && (currentTopicData.subject.section === 'System Design' || currentTopicData.topic.id.startsWith('hld-')) && currentTopicData.topic.status === 'ready' ? (
-          /* Dedicated Dynamic System Design Learning Page */
-          <SystemDesignNotesPage
-            topicId={currentTopicData.topic.id}
-            isCompleted={completedTopics.includes(currentTopicData.topic.id)}
-            onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
-            onGoHome={handleGoHome}
-          />
-        ) : currentTopicData && (currentTopicData.subject.section === 'DevOps' || currentTopicData.topic.id.startsWith('devops-')) && currentTopicData.topic.status === 'ready' ? (
-          /* Dedicated Dynamic DevOps Learning Page */
-          <DevOpsNotesPage
-            topicId={currentTopicData.topic.id}
-            isCompleted={completedTopics.includes(currentTopicData.topic.id)}
-            onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
-            onGoHome={handleGoHome}
-          />
-        ) : currentTopicData && currentTopicData.topic.status === 'ready' ? (
-          /* Responsive Learning Experience: Main Content + Responsive Context Rail */
-          <div className="topic-view-container">
-            <div className="topic-main-content-column">
-              {currentTopicData.topic.id === 'percentages' ? (
-                <PercentageView
-                  isCompleted={completedTopics.includes('percentages')}
-                  onToggleComplete={() => handleToggleComplete('percentages')}
-                />
-              ) : currentTopicData.topic.id === 'speed-time-and-distance' ? (
-                <TSDView
-                  isCompleted={completedTopics.includes('speed-time-and-distance')}
-                  onToggleComplete={() => handleToggleComplete('speed-time-and-distance')}
-                />
-              ) : currentTopicData.topic.id === 'number-system-lcm-hcf' ? (
-                <NumberSystemView
-                  isCompleted={completedTopics.includes('number-system-lcm-hcf')}
-                  onToggleComplete={() => handleToggleComplete('number-system-lcm-hcf')}
-                />
-              ) : currentTopicData.topic.id === 'work-and-time' ? (
-                <TimeWorkView
-                  isCompleted={completedTopics.includes('work-and-time')}
-                  onToggleComplete={() => handleToggleComplete('work-and-time')}
-                />
-              ) : (currentTopicData.topic.id === 'ratios-proportion' || currentTopicData.topic.id === 'allegations-and-mixtures') ? (
-                <RatioView
-                  isCompleted={completedTopics.includes(currentTopicData.topic.id)}
-                  onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
-                />
-              ) : currentTopicData.topic.id === 'profit-and-loss' ? (
-                <ProfitLossView
-                  isCompleted={completedTopics.includes('profit-and-loss')}
-                  onToggleComplete={() => handleToggleComplete('profit-and-loss')}
-                />
-              ) : (
-                <EmptyTopicView
-                  topic={currentTopicData.topic}
-                  group={currentTopicData.group}
-                  subject={currentTopicData.subject}
-                  onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
+          ) : isNotFoundRoute ? (
+            <div style={{ padding: '3.5rem 2rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
+              <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.75rem' }}>
+                404 — Page Not Found
+              </h1>
+              <p style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+                The URL <code>{normalizedPath}</code> does not match any published study module on ReadyForPlac.
+              </p>
+              <Link to="/" className="add-notes-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                Return to Homepage
+              </Link>
+            </div>
+          ) : !selectedTopicId ? (
+            /* Home / Clean Dashboard & Student Index View */
+            <Dashboard
+              syllabus={syllabusData}
+              onSelectTopic={handleSelectTopic}
+              onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
+              completedTopics={completedTopics}
+              onToggleCompleteTopic={handleToggleComplete}
+            />
+          ) : (
+            <div
+              key={selectedTopicId}
+              className="topic-open-stage"
+              style={
+                {
+                  '--topic-origin-x': `${topicOriginOffset.x}px`,
+                  '--topic-origin-y': `${topicOriginOffset.y}px`
+                } as React.CSSProperties
+              }
+            >
+              <Suspense
+                fallback={
+                  <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    Loading study module...
+                  </div>
+                }
+              >
+                {currentTopicData && (currentTopicData.subject.section === 'DSA' || currentTopicData.topic.id.startsWith('dsa-')) && currentTopicData.topic.status === 'ready' ? (
+                  /* Dedicated Dynamic DSA Learning Page */
+                  <DSANotesPage
+                    topicId={currentTopicData.topic.id}
+                    isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+                    onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+                    onGoHome={handleGoHome}
+                  />
+                ) : currentTopicData && (currentTopicData.subject.section === 'System Design' || currentTopicData.topic.id.startsWith('hld-')) && currentTopicData.topic.status === 'ready' ? (
+                  /* Dedicated Dynamic System Design Learning Page */
+                  <SystemDesignNotesPage
+                    topicId={currentTopicData.topic.id}
+                    isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+                    onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+                    onGoHome={handleGoHome}
+                  />
+                ) : currentTopicData && (currentTopicData.subject.section === 'DevOps' || currentTopicData.topic.id.startsWith('devops-')) && currentTopicData.topic.status === 'ready' ? (
+                  /* Dedicated Dynamic DevOps Learning Page */
+                  <DevOpsNotesPage
+                    topicId={currentTopicData.topic.id}
+                    isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+                    onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+                    onGoHome={handleGoHome}
+                  />
+                ) : currentTopicData && (currentTopicData.subject.section === 'SQL' || currentTopicData.topic.id.startsWith('sql-')) && currentTopicData.topic.status === 'ready' ? (
+                  /* Dedicated Dynamic SQL Learning Page */
+                  <SQLNotesPage
+                    topicId={currentTopicData.topic.id}
+                    isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+                    onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+                    onGoHome={handleGoHome}
+                  />
+                ) : currentTopicData && currentTopicData.topic.status === 'ready' ? (
+                  /* Responsive Learning Experience: Main Content + Responsive Context Rail */
+                  <div className="topic-view-container">
+                    <div className="topic-main-content-column">
+                      {currentTopicData.topic.id === 'percentages' ? (
+                        <PercentageView
+                          isCompleted={completedTopics.includes('percentages')}
+                          onToggleComplete={() => handleToggleComplete('percentages')}
+                        />
+                      ) : currentTopicData.topic.id === 'speed-time-and-distance' ? (
+                        <TSDView
+                          isCompleted={completedTopics.includes('speed-time-and-distance')}
+                          onToggleComplete={() => handleToggleComplete('speed-time-and-distance')}
+                        />
+                      ) : currentTopicData.topic.id === 'number-system-lcm-hcf' ? (
+                        <NumberSystemView
+                          isCompleted={completedTopics.includes('number-system-lcm-hcf')}
+                          onToggleComplete={() => handleToggleComplete('number-system-lcm-hcf')}
+                        />
+                      ) : currentTopicData.topic.id === 'work-and-time' ? (
+                        <TimeWorkView
+                          isCompleted={completedTopics.includes('work-and-time')}
+                          onToggleComplete={() => handleToggleComplete('work-and-time')}
+                        />
+                      ) : (currentTopicData.topic.id === 'ratios-proportion' || currentTopicData.topic.id === 'allegations-and-mixtures') ? (
+                        <RatioView
+                          isCompleted={completedTopics.includes(currentTopicData.topic.id)}
+                          onToggleComplete={() => handleToggleComplete(currentTopicData.topic.id)}
+                        />
+                      ) : currentTopicData.topic.id === 'profit-and-loss' ? (
+                        <ProfitLossView
+                          isCompleted={completedTopics.includes('profit-and-loss')}
+                          onToggleComplete={() => handleToggleComplete('profit-and-loss')}
+                        />
+                      ) : (
+                        <EmptyTopicView
+                          topic={currentTopicData.topic}
+                          group={currentTopicData.group}
+                          subject={currentTopicData.subject}
+                          onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ) : currentTopicData ? (
+                  /* Empty State for topics without notes */
+                  <EmptyTopicView
+                    topic={currentTopicData.topic}
+                    group={currentTopicData.group}
+                    subject={currentTopicData.subject}
+                    onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
+                  />
+                ) : (
+                  <div style={{ padding: '3rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)' }}>
+                    <p style={{ fontSize: '1.1rem', color: 'var(--text-main)', marginBottom: '1rem' }}>Topic not found.</p>
+                    <button type="button" className="add-notes-btn" onClick={handleGoHome}>
+                      Return to Dashboard
+                    </button>
+                  </div>
+                )}
+              </Suspense>
+
+              {!searchQuery.trim() && selectedTopicId && currentTopicData && (
+                <TopicNavigationFooter
+                  prevItem={prevTopicItem}
+                  nextItem={nextTopicItem}
+                  onSelectTopic={handleSelectTopic}
                 />
               )}
             </div>
-          </div>
-        ) : currentTopicData ? (
-          /* Empty State for topics without notes */
-          <EmptyTopicView
-            topic={currentTopicData.topic}
-            group={currentTopicData.group}
-            subject={currentTopicData.subject}
-            onOpenAddNotesGuide={() => setIsAddNotesModalOpen(true)}
-          />
-        ) : (
-          <div style={{ padding: '3rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)' }}>
-            <p style={{ fontSize: '1.1rem', color: 'var(--text-main)', marginBottom: '1rem' }}>Topic not found.</p>
-            <button type="button" className="add-notes-btn" onClick={handleGoHome}>
-              Return to Dashboard
-            </button>
-          </div>
-        )}
-
-        {!searchQuery.trim() && selectedTopicId && currentTopicData && (
-          <TopicNavigationFooter
-            prevItem={prevTopicItem}
-            nextItem={nextTopicItem}
-            onSelectTopic={handleSelectTopic}
-          />
-        )}
-      </div>
           )}
-    </main>
+        </main>
       </div >
 
-  {/* Add Notes Modal */ }
-  < AddNotesModal
-isOpen = { isAddNotesModalOpen }
-onClose = {() => setIsAddNotesModalOpen(false)}
+      {/* Add Notes Modal */}
+      < AddNotesModal
+        isOpen={isAddNotesModalOpen}
+        onClose={() => setIsAddNotesModalOpen(false)}
       />
 
-{/* Flying Launch Ghost from Clicked Topic Button */ }
-{
-  launchGhost && (
-    <div
-      key={launchGhost.id}
-      className="topic-launch-ghost"
-      aria-hidden="true"
-      style={
-        {
-          left: `${launchGhost.left}px`,
-          top: `${launchGhost.top}px`,
-          width: `${launchGhost.width}px`,
-          height: `${launchGhost.height}px`,
-          '--ghost-dx': `${launchGhost.deltaX}px`,
-          '--ghost-dy': `${launchGhost.deltaY}px`
-        } as React.CSSProperties
+      {/* Flying Launch Ghost from Clicked Topic Button */}
+      {
+        launchGhost && (
+          <div
+            key={launchGhost.id}
+            className="topic-launch-ghost"
+            aria-hidden="true"
+            style={
+              {
+                left: `${launchGhost.left}px`,
+                top: `${launchGhost.top}px`,
+                width: `${launchGhost.width}px`,
+                height: `${launchGhost.height}px`,
+                '--ghost-dx': `${launchGhost.deltaX}px`,
+                '--ghost-dy': `${launchGhost.deltaY}px`
+              } as React.CSSProperties
+            }
+          >
+            <span className="topic-launch-ghost-label">{launchGhost.title}</span>
+          </div>
+        )
       }
-    >
-      <span className="topic-launch-ghost-label">{launchGhost.title}</span>
-    </div>
-  )
-}
     </div >
   );
 };

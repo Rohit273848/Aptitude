@@ -1,23 +1,23 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SubjectArea } from '../types/syllabus';
+import { SubjectArea, Topic, TopicGroup } from '../types/syllabus';
 import { getTopicPath } from '../data/seoRoutes';
 import {
-  BookOpen,
-  CheckCircle,
   ArrowRight,
-  FilePlus,
-  Sparkles,
-  Zap,
-  Target,
-  Clock,
   Award,
-  Layers,
-  HelpCircle,
-  TrendingUp,
+  BookOpen,
   Calculator,
-  Brain,
-  Code
+  CheckCircle2,
+  Circle,
+  Clock,
+  Code,
+  Container,
+  Database,
+  FileText,
+  Layers,
+  Search,
+  Server,
+  X
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -25,469 +25,456 @@ interface DashboardProps {
   onSelectTopic: (topicId: string) => void;
   onOpenAddNotesGuide: () => void;
   completedTopics: string[];
+  onToggleCompleteTopic?: (topicId: string, e?: React.MouseEvent) => void;
 }
+
+interface AddedSubjectSummary {
+  subject: SubjectArea;
+  totalTopics: number;
+  readyCount: number;
+  addedPct: number;
+  completedCount: number;
+}
+
+interface ReadyIndexItem {
+  index: number;
+  topic: Topic;
+  group: TopicGroup;
+  subject: SubjectArea;
+  path: string;
+}
+
+const getSubjectIcon = (subjectId: string, size = 17) => {
+  switch (subjectId) {
+    case 'foundation-numerical-ability':
+      return <Calculator size={size} aria-hidden="true" />;
+    case 'dsa-data-structures-algorithms':
+      return <Code size={size} aria-hidden="true" />;
+    case 'system-design-hld':
+      return <Server size={size} aria-hidden="true" />;
+    case 'devops-cloud-containers':
+      return <Container size={size} aria-hidden="true" />;
+    case 'sql-databases':
+      return <Database size={size} aria-hidden="true" />;
+    default:
+      return <BookOpen size={size} aria-hidden="true" />;
+  }
+};
+
+const getSectionTagClass = (section: SubjectArea['section']) => {
+  if (section === 'System Design') return 'hld';
+  if (section === 'DevOps') return 'devops';
+  if (section === 'SQL') return 'sql';
+  return '';
+};
 
 export const Dashboard: React.FC<DashboardProps> = ({
   syllabus,
-  onSelectTopic,
-  onOpenAddNotesGuide,
-  completedTopics
+  completedTopics,
+  onToggleCompleteTopic
 }) => {
-  // Aggregate statistics across syllabus
-  const stats = useMemo(() => {
-    let totalTopics = 0;
-    let readyTopics = 0;
-    const readyList: { id: string; title: string; summary?: string }[] = [];
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
+  const [indexSearch, setIndexSearch] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
+
+  const {
+    addedSubjects,
+    singleUpcomingSubject,
+    readyItems,
+    completedReadyCount,
+    studentProgressPct,
+    overallAddedPct,
+    totalSyllabusTopics
+  } = useMemo(() => {
+    const added: AddedSubjectSummary[] = [];
+    const unadded: SubjectArea[] = [];
+    const items: ReadyIndexItem[] = [];
+    let allTopicsCount = 0;
 
     syllabus.forEach(subject => {
-      subject.groups.forEach(group => {
-        totalTopics += group.topics.length;
-        group.topics.forEach(t => {
-          if (t.status === 'ready') {
-            readyTopics++;
-            readyList.push({ id: t.id, title: t.title, summary: t.summary });
-          }
+      const allTopicsInSubject = subject.groups.flatMap(g => g.topics);
+      const readyTopicsInSubject = allTopicsInSubject.filter(t => t.status === 'ready');
+      allTopicsCount += allTopicsInSubject.length;
+
+      if (readyTopicsInSubject.length > 0) {
+        const total = allTopicsInSubject.length;
+        const ready = readyTopicsInSubject.length;
+        const addedPct = total > 0 ? Math.round((ready / total) * 100) : 0;
+        const completedInSubject = readyTopicsInSubject.filter(t =>
+          completedTopics.includes(t.id)
+        ).length;
+
+        added.push({
+          subject,
+          totalTopics: total,
+          readyCount: ready,
+          addedPct,
+          completedCount: completedInSubject
         });
-      });
+
+        subject.groups.forEach(group => {
+          group.topics.forEach(topic => {
+            if (topic.status === 'ready') {
+              items.push({
+                index: items.length + 1,
+                topic,
+                group,
+                subject,
+                path: getTopicPath(topic.id)
+              });
+            }
+          });
+        });
+      } else {
+        unadded.push(subject);
+      }
     });
 
-    const neededTopics = totalTopics - readyTopics;
-    const completedCount = completedTopics.length;
-    const completionPct = readyTopics > 0 ? Math.round((completedCount / readyTopics) * 100) : 0;
+    const readyIds = new Set(items.map(i => i.topic.id));
+    const doneReady = completedTopics.filter(id => readyIds.has(id)).length;
+    const progressPct = items.length > 0 ? Math.round((doneReady / items.length) * 100) : 0;
+    const overallPct = allTopicsCount > 0 ? Math.round((items.length / allTopicsCount) * 100) : 0;
+
+    // Pick at most one unadded subject to show as "Upcoming"
+    const upcoming =
+      unadded.find(s => s.id === 'sql-databases') || unadded[0] || null;
 
     return {
-      totalTopics,
-      readyTopics,
-      neededTopics,
-      completedCount,
-      completionPct,
-      readyList
+      addedSubjects: added,
+      singleUpcomingSubject: upcoming,
+      readyItems: items,
+      completedReadyCount: doneReady,
+      studentProgressPct: progressPct,
+      overallAddedPct: overallPct,
+      totalSyllabusTopics: allTopicsCount
     };
   }, [syllabus, completedTopics]);
 
-  // Featured lessons data mapping
-  const featuredLessons = [
-    {
-      id: 'devops-docker',
-      title: 'Docker: Complete Containerization Guide',
-      difficulty: 'Medium',
-      section: 'DevOps',
-      desc: 'Images vs Containers, Client-Daemon-Hub architecture, Docker vs VMs, CLI commands, layering, port binding, networking, Compose YAML, Dockerfiles, and persistent volumes.',
-      stats: '10 Modules • Interactive CLI Builder • Mermaid'
-    },
-    {
-      id: 'hld-foundations',
-      title: 'System Design Foundations & The 9 Principles',
-      difficulty: 'Medium',
-      section: 'System Design',
-      desc: 'The 40-story building analogy, HLD vs LLD, client-server restaurant analogy, Delhi-to-Patna trade-off matrix, the 9 architectural pillars, and the SBI vs Instagram case study.',
-      stats: '9 Principles • Architecture Blueprint • Case Study'
-    },
-    {
-      id: 'dsa-trees-01-introduction',
-      title: 'Trees: 9-Part Binary Trees Master Series',
-      difficulty: 'Medium',
-      section: 'DSA',
-      desc: 'Episode 01–09 (Padho with Pratyush): Anatomy, Euler Tour traversals, BFS size-snapshot template, structural symmetry, mirror checks, 3 height problems, LCA, diameter, and path sums.',
-      stats: '9 Parts • 23 Problems • Java Invariants'
-    },
-    {
-      id: 'dsa-greedy-algorithms',
-      title: 'Greedy Algorithms: Regret Test & Patterns',
-      difficulty: 'Medium',
-      section: 'DSA',
-      desc: 'Core intuition & the Regret (Pachtawa) test, Lemonade Change (LC 860), Jump Game (LC 55) reach invariants, Fractional Knapsack unitary method, and interactive dry-run visualizer.',
-      stats: '6 Problems • Interactive Visualizer • Java'
-    },
-    {
-      id: 'percentages',
-      title: 'Percentages Formula Cheat Sheet',
-      difficulty: 'Easy–Medium',
-      section: 'Foundation',
-      desc: '27 master formulas covering basic percentage triad, increase/decrease, successive change shortcuts, reciprocal ratio comparisons, and commercial math discounts.',
-      stats: '27 Formulas • 16 Examples'
-    },
-    {
-      id: 'speed-time-and-distance',
-      title: 'Speed, Time & Distance + Boats & Streams',
-      difficulty: 'Easy–Medium',
-      section: 'Foundation',
-      desc: '12 complete modules with trains crossing stationary & moving objects, relative motion framework, logical differential shortcut, ratio lateness methods, and placement quiz.',
-      stats: '16 Formulas • 14 Solutions • Quiz'
-    },
-    {
-      id: 'profit-and-loss',
-      title: 'Profit, Loss & Discount + Retail Schemes',
-      difficulty: 'Easy–Medium',
-      section: 'Foundation',
-      desc: '7 complete modules covering the Golden Ratio MP/CP equation, column cross-simplification for successive discounts, Buy X Get Y Free schemes, and price-quantity inversion.',
-      stats: '13 Formulas • 13 Solutions • Quiz'
-    },
-    {
-      id: 'work-and-time',
-      title: 'Work & Time + Pipes & Cisterns',
-      difficulty: 'Medium',
-      section: 'Foundation',
-      desc: 'Efficiency model, 3-step LCM workflow, fractional work, continuous worker deduction, and inlet-outlet cistern mechanics.',
-      stats: '16 Formulas • 12 Solutions'
-    },
-    {
-      id: 'ratios-proportion',
-      title: 'Ratios, Proportion & Mixtures',
-      difficulty: 'Easy–Medium',
-      section: 'Foundation',
-      desc: 'Ratio combination grid, unit scalers, mean/third/fourth proportions, coin problems, partnership profit splits, and dilution formulas.',
-      stats: '16 Formulas • 12 Solutions'
-    },
-    {
-      id: 'number-system-lcm-hcf',
-      title: 'Number System, Primes & LCM-HCF',
-      difficulty: 'Easy–Medium',
-      section: 'Foundation',
-      desc: 'Prime distributions (1-50, 51-100, 101-200), prime factor trees, fractions/decimals LCM & HCF golden rules, and simultaneous periodic events.',
-      stats: '14 Formulas • 8 Solutions • Quiz'
-    }
-  ];
+  const filteredIndexItems = useMemo(() => {
+    const query = indexSearch.trim().toLowerCase();
+    return readyItems.filter(item => {
+      if (selectedSubjectFilter !== 'all' && item.subject.id !== selectedSubjectFilter) {
+        return false;
+      }
 
-  // Pick first uncompleted ready topic to resume
-  const nextUpTopic = useMemo(() => {
-    const uncompleted = stats.readyList.find(t => !completedTopics.includes(t.id));
-    return uncompleted || stats.readyList[0];
-  }, [stats.readyList, completedTopics]);
+      const isDone = completedTopics.includes(item.topic.id);
+      if (statusFilter === 'done' && !isDone) return false;
+      if (statusFilter === 'pending' && isDone) return false;
+
+      if (!query) return true;
+      return (
+        item.topic.title.toLowerCase().includes(query) ||
+        item.subject.title.toLowerCase().includes(query) ||
+        item.group.title.toLowerCase().includes(query) ||
+        item.path.toLowerCase().includes(query)
+      );
+    });
+  }, [readyItems, selectedSubjectFilter, statusFilter, indexSearch, completedTopics]);
+
+  const handleToggleSubjectFilter = (subjectId: string) => {
+    setSelectedSubjectFilter(prev => (prev === subjectId ? 'all' : subjectId));
+  };
 
   return (
-    <div className="dashboard-container">
-      {/* Section 1: Welcome Header Banner */}
-      <div className="dashboard-welcome-header">
+    <div className="dashboard-container dashboard-clean">
+      {/* About This Site Header */}
+      <section className="dashboard-welcome-header">
         <div className="welcome-header-content">
           <div className="welcome-badge-row">
-            <span className="subject-section-tag">TCS National Qualifier Test (NQT)</span>
-            <span className="subject-difficulty-tag">Placement Cycle 2027</span>
+            <span className="subject-section-tag">About ReadyForPlac</span>
+            <span className="subject-difficulty-tag">
+              Placement Ready Portal
+            </span>
           </div>
-          <h1 className="welcome-headline">Welcome back, Scholar 👋</h1>
+          <h1 className="welcome-headline">Learn, Revise &amp; Track Placement Readiness</h1>
           <p className="welcome-subtext">
-            Your centralized, interactive study environment for quantitative aptitude, logical reasoning, and placement tests. Verified notes feature KaTeX mathematics, interactive tools, and quiz simulation.
+            Structured notes, formulas, solved examples, and progress tracking for campus placements &amp; tech interviews.
           </p>
         </div>
+      </section>
 
-        <div className="welcome-quick-actions">
-          {nextUpTopic && (
-            <Link
-              to={getTopicPath(nextUpTopic.id)}
-              className="dark-hero-action-btn"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              style={{ textDecoration: 'none' }}
-            >
-              <Zap size={16} />
-              <span>Resume Study</span>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* 2-Column Dashboard Grid: Main Content + Right Priorities Rail (Inspired by Nextstep) */}
-      <div className="dashboard-layout-grid">
-        {/* Main Left/Center Column */}
-        <div className="dashboard-main-col">
-          {/* Section 2: Metric Stat Cards */}
-          <div className="dashboard-stats-grid">
-            <div className="dashboard-stat-card">
-              <div className="stat-card-header">
-                <span className="stat-card-label">Syllabus Topics</span>
-                <div className="stat-icon-wrap slate">
-                  <Layers size={18} />
-                </div>
-              </div>
-              <div className="stat-card-number">{stats.totalTopics}</div>
-              <div className="stat-card-footer">
-                <span>Across {syllabus.length} subjects</span>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card">
-              <div className="stat-card-header">
-                <span className="stat-card-label">Ready to Study</span>
-                <div className="stat-icon-wrap emerald">
-                  <CheckCircle size={18} />
-                </div>
-              </div>
-              <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
-                {stats.readyTopics}
-              </div>
-              <div className="stat-card-footer">
-                <span>Verified notes live</span>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card">
-              <div className="stat-card-header">
-                <span className="stat-card-label">Completed</span>
-                <div className="stat-icon-wrap emerald">
-                  <Award size={18} />
-                </div>
-              </div>
-              <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
-                {stats.completedCount}
-              </div>
-              <div className="stat-card-footer">
-                <span>{stats.completionPct}% of ready topics</span>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card">
-              <div className="stat-card-header">
-                <span className="stat-card-label">Notes Needed</span>
-                <div className="stat-icon-wrap orange">
-                  <Clock size={18} />
-                </div>
-              </div>
-              <div className="stat-card-number" style={{ color: 'var(--secondary-accent)' }}>
-                {stats.neededTopics}
-              </div>
-              <div className="stat-card-footer">
-                <span>Ready for contribution</span>
-              </div>
+      {/* Clean 3-Card Summary Row */}
+      <section className="dashboard-stats-grid dashboard-stats-grid-3" aria-label="Study summary">
+        <div className="dashboard-stat-card">
+          <div className="stat-card-header">
+            <span className="stat-card-label">Added Subjects</span>
+            <div className="stat-icon-wrap emerald">
+              <Layers size={18} />
             </div>
           </div>
-
-          {/* Section 3: Nextstep-Inspired Dark Hero Roadmap Card */}
-          <div className="dashboard-dark-hero">
-            <div className="dark-hero-glow" aria-hidden="true" />
-            <div className="dark-hero-header">
-              <div className="dark-hero-title-group">
-                <h3>Placement Learning Roadmap</h3>
-                <p>Track your modular preparation milestone by milestone</p>
-              </div>
-
-              {nextUpTopic && (
-                <Link
-                  to={getTopicPath(nextUpTopic.id)}
-                  className="dark-hero-action-btn"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  style={{ textDecoration: 'none' }}
-                >
-                  <span>Continue: {nextUpTopic.title}</span>
-                  <ArrowRight size={16} />
-                </Link>
-              )}
-            </div>
-
-            {/* Stylized Visual Pipeline */}
-            <div className="pipeline-stages-container">
-              <div className="pipeline-stage-item">
-                <span className="pipeline-stage-label">Foundation Active</span>
-                <span className="pipeline-stage-count">03 Subjects</span>
-                <div className="pipeline-stage-bar">
-                  <div className="pipeline-stage-fill emerald" style={{ width: '100%' }} />
-                </div>
-              </div>
-
-              <div className="pipeline-stage-item">
-                <span className="pipeline-stage-label">Advance Modules</span>
-                <span className="pipeline-stage-count">02 Subjects</span>
-                <div className="pipeline-stage-bar">
-                  <div className="pipeline-stage-fill orange" style={{ width: '80%' }} />
-                </div>
-              </div>
-
-              <div className="pipeline-stage-item">
-                <span className="pipeline-stage-label">DSA & Coding</span>
-                <span className="pipeline-stage-count">22 Topics</span>
-                <div className="pipeline-stage-bar">
-                  <div className="pipeline-stage-fill blue" style={{ width: '100%' }} />
-                </div>
-              </div>
-
-              <div className="pipeline-stage-item">
-                <span className="pipeline-stage-label">System Design (HLD)</span>
-                <span className="pipeline-stage-count">16 Topics</span>
-                <div className="pipeline-stage-bar">
-                  <div className="pipeline-stage-fill purple" style={{ width: '100%', background: '#8b5cf6' }} />
-                </div>
-              </div>
-
-              <div className="pipeline-stage-item">
-                <span className="pipeline-stage-label">Verified Lessons</span>
-                <span className="pipeline-stage-count">{stats.readyTopics} Ready</span>
-                <div className="pipeline-stage-bar">
-                  <div className="pipeline-stage-fill emerald" style={{ width: `${Math.min(100, (stats.readyTopics / 10) * 100)}%` }} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 4: Featured Ready-to-Study Lessons */}
-          <div>
-            <div className="dashboard-section-header">
-              <div>
-                <h3 className="dashboard-section-title">Ready to Study Now</h3>
-                <p className="dashboard-section-desc">
-                  Curated lessons with verified notes, worked derivations, formulas, and placement quizzes.
-                </p>
-              </div>
-            </div>
-
-            <div className="featured-lessons-grid">
-              {featuredLessons.map(lesson => (
-                <Link
-                  key={lesson.id}
-                  to={getTopicPath(lesson.id)}
-                  className="featured-lesson-card"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  style={{ textDecoration: 'none' }}
-                >
-                  <div>
-                    <div className="subject-card-header">
-                      <span className="topic-status-pill ready">Notes Available</span>
-                      <span className="subject-difficulty-tag">{lesson.difficulty}</span>
-                    </div>
-                    <h4 className="subject-card-title">{lesson.title}</h4>
-                    <p className="subject-card-desc">{lesson.desc}</p>
-                  </div>
-
-                  <div className="subject-progress-footer">
-                    <span style={{ fontWeight: 600, color: 'var(--primary-action)' }}>
-                      {lesson.stats}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--primary-action)', fontWeight: 700 }}>
-                      Open Lesson <ArrowRight size={14} />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Section 5: Explore Subjects Grid */}
-          <div>
-            <div className="dashboard-section-header">
-              <div>
-                <h3 className="dashboard-section-title">Syllabus Subject Overview</h3>
-                <p className="dashboard-section-desc">
-                  Browse all TCS NQT and placement testing modules across Foundation, Advance, DSA &amp; Coding, and System Design (HLD) sections.
-                </p>
-              </div>
-            </div>
-
-            <div className="subjects-grid">
-              {syllabus.map(subject => {
-                const subjectTopics = subject.groups.reduce((acc, g) => acc + g.topics.length, 0);
-                const readyCount = subject.groups.reduce(
-                  (acc, g) => acc + g.topics.filter(t => t.status === 'ready').length,
-                  0
-                );
-
-                return (
-                  <div key={subject.id} className="subject-card">
-                    <div>
-                      <div className="subject-card-header">
-                        <span className={`subject-section-tag ${subject.section === 'System Design' ? 'hld' : subject.section === 'DevOps' ? 'devops' : ''}`}>{subject.section}</span>
-                        <span className="subject-difficulty-tag">{subject.difficulty}</span>
-                      </div>
-                      <h4 className="subject-card-title">{subject.title}</h4>
-                      <p className="subject-card-desc">{subject.description}</p>
-                    </div>
-
-                    <div className="subject-progress-footer">
-                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                        {subject.groups.length === 0 ? (
-                          <em>Awaiting syllabus breakdown</em>
-                        ) : (
-                          `${subjectTopics} Topics • ${readyCount} Available`
-                        )}
-                      </span>
-                      {readyCount > 0 ? (
-                        <span className="topic-status-pill ready">Ready to study</span>
-                      ) : (
-                        <span className="topic-status-pill needed">Notes needed</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="stat-card-number">{addedSubjects.length}</div>
+          <div className="stat-card-footer">
+            <span>Subjects with live notes</span>
           </div>
         </div>
 
-        {/* Right Side Priorities Column (Inspired by Nextstep Priorities Rail) */}
-        <aside className="dashboard-side-rail" aria-label="Study priorities and quick tools">
-          {/* Next Priorities Stack */}
-          <div className="side-rail-card">
-            <div className="side-rail-header">
-              <span className="side-rail-title">Next Priorities</span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-action)' }}>HIGH YIELD</span>
+        <div className="dashboard-stat-card">
+          <div className="stat-card-header">
+            <span className="stat-card-label">Notes &amp; Pages</span>
+            <div className="stat-icon-wrap slate">
+              <FileText size={18} />
             </div>
-
-            <Link
-              to={getTopicPath('percentages')}
-              className="priority-item-card"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              style={{ textDecoration: 'none' }}
-            >
-              <div className="priority-item-tag">
-                <Target size={12} />
-                <span>Foundational Rule</span>
-              </div>
-              <div className="priority-item-title">Master Percentage Reciprocals</div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Memorize 1/7, 1/13, 1/17 and 1/19 fractions for 3x faster mental calculations.
-              </p>
-              <span className="priority-item-action">
-                Review Table <ArrowRight size={12} />
-              </span>
-            </Link>
-
-            <Link
-              to={getTopicPath('speed-time-and-distance')}
-              className="priority-item-card"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              style={{ textDecoration: 'none' }}
-            >
-              <div className="priority-item-tag">
-                <Zap size={12} />
-                <span>Frequently Tested</span>
-              </div>
-              <div className="priority-item-title">Relative Speed Traps in Trains</div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Practice crossing platform vs man on train length additions.
-              </p>
-              <span className="priority-item-action">
-                Open TSD Lesson <ArrowRight size={12} />
-              </span>
-            </Link>
-
-            <Link
-              to={getTopicPath('profit-and-loss')}
-              className="priority-item-card"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              style={{ textDecoration: 'none' }}
-            >
-              <div className="priority-item-tag">
-                <Sparkles size={12} />
-                <span>Shortcut Formula</span>
-              </div>
-              <div className="priority-item-title">Golden Ratio MP/CP Equation</div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Solve complex mark-up and discount questions in under 45 seconds.
-              </p>
-              <span className="priority-item-action">
-                View Golden Ratio <ArrowRight size={12} />
-              </span>
-            </Link>
           </div>
+          <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
+            {readyItems.length}
+          </div>
+          <div className="stat-card-footer">
+            <span>{overallAddedPct}% of {totalSyllabusTopics} planned topics added</span>
+          </div>
+        </div>
 
-          {/* Exam Strategy Heuristic Card */}
-          <div className="side-rail-dark-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-              <Sparkles size={18} color="var(--secondary-accent)" />
-              <span className="dark-card-title">Placement Heuristic</span>
+        <div className="dashboard-stat-card">
+          <div className="stat-card-header">
+            <span className="stat-card-label">Student Progress</span>
+            <div className="stat-icon-wrap emerald">
+              <Award size={18} />
             </div>
-            <p className="dark-card-desc">
-              TCS NQT Foundation questions carry uniform sectional weighting. Focus first on Arithmetic (Percentages, TSD, Profit & Loss) to secure cutoff threshold in the first 25 minutes.
+          </div>
+          <div className="stat-card-number" style={{ color: 'var(--primary-action)' }}>
+            {studentProgressPct}%
+          </div>
+          <div className="stat-card-footer">
+            <span>{completedReadyCount} of {readyItems.length} pages completed</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Added Subjects & Percentage Coverage */}
+      <section aria-label="Added subjects coverage">
+        <div className="dashboard-section-header">
+          <div>
+            <h2 className="dashboard-section-title">Added Subjects</h2>
+            <p className="dashboard-section-desc">
+              Only subjects with live notes are listed below, showing how much is added in percentage. Click any subject to filter the index.
             </p>
           </div>
-        </aside>
-      </div>
+          {selectedSubjectFilter !== 'all' && (
+            <button
+              type="button"
+              className="index-clear-filter-btn"
+              onClick={() => setSelectedSubjectFilter('all')}
+            >
+              Show All Subjects
+            </button>
+          )}
+        </div>
+
+        <div className="subjects-grid">
+          {addedSubjects.map(({ subject, totalTopics, readyCount, addedPct, completedCount }) => {
+            const isSelected = selectedSubjectFilter === subject.id;
+            return (
+              <button
+                key={subject.id}
+                type="button"
+                className={`subject-card subject-card-interactive ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => handleToggleSubjectFilter(subject.id)}
+                aria-pressed={isSelected}
+              >
+                <div style={{ width: '100%' }}>
+                  <div className="subject-card-header">
+                    <span className={`subject-section-tag ${getSectionTagClass(subject.section)}`}>
+                      {getSubjectIcon(subject.id, 13)}
+                      <span>{subject.section}</span>
+                    </span>
+                    <span className="subject-added-pct-badge">{addedPct}% Added</span>
+                  </div>
+
+                  <h3 className="subject-card-title">{subject.title}</h3>
+
+                  <div className="subject-coverage-bar-wrap" aria-hidden="true">
+                    <div
+                      className="subject-coverage-bar-fill"
+                      style={{ width: `${addedPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="subject-progress-footer" style={{ width: '100%' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {readyCount} / {totalTopics} notes &bull; {completedCount} done
+                  </span>
+                  <span className="subject-filter-hint">
+                    {isSelected ? 'Filtered ✓' : 'Filter Index'}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* At most ONE unadded subject as a clean upcoming note */}
+        {singleUpcomingSubject && (
+          <div className="upcoming-subject-strip">
+            <div className="upcoming-subject-left">
+              <Clock size={15} color="var(--text-muted)" aria-hidden="true" />
+              <span>
+                <strong>Upcoming (Not Added Yet):</strong> {singleUpcomingSubject.title}
+              </span>
+            </div>
+            <span className="topic-status-pill needed">0% Added</span>
+          </div>
+        )}
+      </section>
+
+      {/* Student Index System — All Available Notes & Pages */}
+      <section className="student-index-section" aria-label="Student Index">
+        <div className="student-index-header">
+          <div>
+            <h2 className="dashboard-section-title">
+              Student Index ({filteredIndexItems.length} {filteredIndexItems.length === 1 ? 'Page' : 'Pages'})
+            </h2>
+            <p className="dashboard-section-desc">
+              Complete directory of all active study notes, names, and page routes in the system.
+            </p>
+          </div>
+
+          <div className="student-index-search-wrap">
+            <Search size={14} className="student-index-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="student-index-search-input"
+              placeholder="Filter by topic, subject, or page..."
+              value={indexSearch}
+              onChange={e => setIndexSearch(e.target.value)}
+              aria-label="Filter student index"
+            />
+            {indexSearch && (
+              <button
+                type="button"
+                className="student-index-search-clear"
+                onClick={() => setIndexSearch('')}
+                aria-label="Clear index search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Filter Controls: Subject Tabs + Completion Status */}
+        <div className="student-index-toolbar">
+          <div className="student-index-tabs" role="tablist" aria-label="Filter index by subject">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedSubjectFilter === 'all'}
+              className={`index-filter-pill ${selectedSubjectFilter === 'all' ? 'active' : ''}`}
+              onClick={() => setSelectedSubjectFilter('all')}
+            >
+              All ({readyItems.length})
+            </button>
+            {addedSubjects.map(({ subject, readyCount }) => (
+              <button
+                key={subject.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedSubjectFilter === subject.id}
+                className={`index-filter-pill ${selectedSubjectFilter === subject.id ? 'active' : ''}`}
+                onClick={() => setSelectedSubjectFilter(subject.id)}
+              >
+                {subject.title} ({readyCount})
+              </button>
+            ))}
+          </div>
+
+          <div className="student-index-status-tabs" role="group" aria-label="Filter by completion status">
+            {(['all', 'pending', 'done'] as const).map(status => (
+              <button
+                key={status}
+                type="button"
+                className={`index-status-pill ${statusFilter === status ? 'active' : ''}`}
+                onClick={() => setStatusFilter(status)}
+              >
+                {status === 'all' ? 'All' : status === 'pending' ? 'To Study' : 'Completed'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Index Table / List */}
+        {filteredIndexItems.length === 0 ? (
+          <div className="student-index-empty">
+            <p>No live notes match your current filter.</p>
+            <button
+              type="button"
+              className="index-clear-filter-btn"
+              onClick={() => {
+                setSelectedSubjectFilter('all');
+                setStatusFilter('all');
+                setIndexSearch('');
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="student-index-list">
+            <div className="student-index-list-head" aria-hidden="true">
+              <span>#</span>
+              <span>Topic Name</span>
+              <span>Subject</span>
+              <span>Page</span>
+            </div>
+
+            {filteredIndexItems.map((item, idx) => {
+              const isDone = completedTopics.includes(item.topic.id);
+
+              return (
+                <div
+                  key={item.topic.id}
+                  className={`student-index-row ${isDone ? 'is-done' : ''}`}
+                >
+                  <div className="index-col-num">
+                    {onToggleCompleteTopic ? (
+                      <button
+                        type="button"
+                        className={`index-check-btn ${isDone ? 'checked' : ''}`}
+                        onClick={e => onToggleCompleteTopic(item.topic.id, e)}
+                        title={isDone ? 'Mark as incomplete' : 'Mark as completed'}
+                        aria-label={isDone ? `Mark ${item.topic.title} as incomplete` : `Mark ${item.topic.title} as completed`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 size={16} color="var(--primary-action)" />
+                        ) : (
+                          <Circle size={16} color="var(--border-control)" />
+                        )}
+                      </button>
+                    ) : null}
+                    <span className="index-serial">{String(idx + 1).padStart(2, '0')}</span>
+                  </div>
+
+                  <div className="index-col-title">
+                    <Link
+                      to={item.path}
+                      className="student-index-link"
+                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    >
+                      {item.topic.title}
+                    </Link>
+                  </div>
+
+                  <div className="index-col-subject">
+                    <span className={`subject-section-tag ${getSectionTagClass(item.subject.section)}`}>
+                      {item.subject.title}
+                    </span>
+                  </div>
+
+                  <div className="index-col-action">
+                    <Link
+                      to={item.path}
+                      className="index-open-btn"
+                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    >
+                      <span>Open</span>
+                      <ArrowRight size={13} />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

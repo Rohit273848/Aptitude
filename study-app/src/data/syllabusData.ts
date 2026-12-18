@@ -796,6 +796,168 @@ export const syllabusData: SubjectArea[] = [
         ]
       }
     ]
+  },
+  // ==========================================
+  // SQL & DATABASES SECTION
+  // ==========================================
+  {
+    id: 'sql-databases',
+    title: 'SQL & Databases',
+    section: 'SQL',
+    difficulty: 'Medium–Hard',
+    description: 'Structured SQL curriculum covering query fundamentals, operators, aggregations, joins, subqueries, window functions, CTEs, optimization, and database design theory.',
+    groups: [
+      {
+        id: 'group-sql-beginner',
+        title: 'Beginner & Core Querying',
+        topics: [
+          {
+            id: 'sql-01-fundamentals-basic-queries',
+            title: 'Module 01: SQL Fundamentals & Basic Queries',
+            status: 'needed',
+            noteFile: 'SQL/01_SQL_Fundamentals_and_Basic_Queries.md',
+            summary: 'Database/DBMS/RDBMS concepts, SQL command types (DDL/DML/DQL/DCL/TCL), SELECT, DISTINCT, WHERE, ORDER BY, LIMIT, and column aliases (Questions 1–5, 11, 20).'
+          },
+          {
+            id: 'sql-02-operators-filtering',
+            title: 'Module 02: SQL Operators & Filtering',
+            status: 'needed',
+            noteFile: 'SQL/02_SQL_Operators_and_Filtering.md',
+            summary: 'Arithmetic, comparison, and logical operators (AND, OR, NOT), IN, BETWEEN, LIKE wildcards (% and _), NULL checks, and multi-condition filtering (Questions 13–19, 27–30).'
+          },
+          {
+            id: 'sql-03-aggregate-functions-grouping',
+            title: 'Module 03: SQL Aggregate Functions & Grouping',
+            status: 'needed',
+            noteFile: 'SQL/03_SQL_Aggregate_Functions_and_Grouping.md',
+            summary: 'COUNT, SUM, AVG, MIN, MAX, GROUP BY, HAVING vs WHERE, multi-column grouping, and filtering grouped results (Questions 6–10, 31–33, 55).'
+          },
+          {
+            id: 'sql-04-string-math-functions',
+            title: 'Module 04: SQL String & Mathematical Functions',
+            status: 'needed',
+            noteFile: 'SQL/04_SQL_String_and_Mathematical_Functions.md',
+            summary: 'CONCAT, UPPER, LOWER, LENGTH/LEN, SUBSTRING, TRIM, REPLACE, ROUND, CEIL, FLOOR, and ABS functions (Questions 21–23, 25–26).'
+          }
+        ]
+      },
+      {
+        id: 'group-sql-intermediate',
+        title: 'Intermediate SQL & Data Modeling',
+        topics: [
+          {
+            id: 'sql-05-date-time-functions',
+            title: 'Module 05: SQL Date & Time Functions',
+            status: 'needed',
+            noteFile: 'SQL/05_SQL_Date_and_Time_Functions.md',
+            summary: 'CURRENT_DATE, CURRENT_TIMESTAMP, EXTRACT, DAY/MONTH/YEAR, date arithmetic, intervals, range filtering, and age calculation (Questions 24, 38, 64–67).'
+          },
+          {
+            id: 'sql-06-joins-relationships',
+            title: 'Module 06: SQL Joins & Relationships',
+            status: 'needed',
+            noteFile: 'SQL/06_SQL_Joins_and_Relationships.md',
+            summary: 'Primary/Foreign keys, 1:1/1:N/M:N relationships, INNER, LEFT, RIGHT, FULL OUTER, SELF, CROSS joins, and unmatched records (Questions 46–51, 88, 107, 110).'
+          },
+          {
+            id: 'sql-07-subqueries-set-operations',
+            title: 'Module 07: SQL Subqueries & Set Operations',
+            status: 'needed',
+            noteFile: 'SQL/07_SQL_Subqueries_and_Set_Operations.md',
+            summary: 'Single-row, multi-row, nested, and correlated subqueries, EXISTS/NOT EXISTS, ANY/ALL, UNION, UNION ALL, INTERSECT, EXCEPT/MINUS (Questions 51–54, 74, 85–87, 104).'
+          },
+          {
+            id: 'sql-08-dml-table-management',
+            title: 'Module 08: SQL Data Manipulation & Table Management',
+            status: 'needed',
+            noteFile: 'SQL/08_SQL_Data_Manipulation_and_Table_Management.md',
+            summary: 'CREATE DATABASE/TABLE, INSERT, UPDATE, DELETE, ALTER TABLE (ADD/DROP/RENAME), DROP vs TRUNCATE, and copying tables (Questions 36, 45, 56–60, 68–70).'
+          },
+          {
+            id: 'sql-09-duplicates-data-cleaning',
+            title: 'Module 09: SQL Duplicate Records & Data Cleaning',
+            status: 'needed',
+            noteFile: 'SQL/09_SQL_Duplicate_Records_and_Data_Cleaning.md',
+            summary: 'Detecting duplicates with GROUP BY/HAVING COUNT, deduplication via ROW_NUMBER(), data cleaning, and handling NULL values (Questions 34–36).'
+          }
+        ]
+      },
+      {
+        id: 'group-sql-advanced',
+        title: 'Advanced Analytical SQL & Tuning',
+        topics: [
+          {
+            id: 'sql-10-ranking-window-functions',
+            title: 'Module 10: Ranking & Window Functions',
+            status: 'needed',
+            noteFile: 'SQL/10_Ranking_and_Window_Functions.md',
+            summary: 'OVER(), PARTITION BY, ROW_NUMBER, RANK, DENSE_RANK, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE, running totals, and moving averages (Questions 42–44, 71–80, 89, 105–106, 108–109).'
+          },
+          {
+            id: 'sql-11-cte-recursive-queries',
+            title: 'Module 11: CTE & Recursive Queries',
+            status: 'needed',
+            noteFile: 'SQL/11_CTE_and_Recursive_Queries.md',
+            summary: 'WITH clause, multiple CTEs, CTE vs subquery, recursive CTE anchor and recursive members, and employee hierarchy traversal (Questions 81–82).'
+          },
+          {
+            id: 'sql-12-advanced-query-techniques',
+            title: 'Module 12: Advanced SQL Query Techniques',
+            status: 'needed',
+            noteFile: 'SQL/12_Advanced_SQL_Query_Techniques.md',
+            summary: 'CASE conditional logic, PIVOT/UNPIVOT, median and mode, gaps & islands, number sequences, STRING_AGG/GROUP_CONCAT, and odd/even rows (Questions 40–41, 63, 83–84, 90–93, 103).'
+          },
+          {
+            id: 'sql-13-analytical-business-problems',
+            title: 'Module 13: Advanced Analytical SQL & Business Problems',
+            status: 'needed',
+            noteFile: 'SQL/13_Advanced_Analytical_SQL_and_Business_Problems.md',
+            summary: 'Consecutive events, longest streaks, YoY growth, retention rate, cohort analysis, overlapping date ranges, and top performers (Questions 94–102, 108).'
+          },
+          {
+            id: 'sql-14-performance-optimization',
+            title: 'Module 14: SQL Performance & Optimization',
+            status: 'needed',
+            noteFile: 'SQL/14_SQL_Performance_and_Optimization.md',
+            summary: 'Query optimization, clustered vs non-clustered indexes, execution plans, query cost, OFFSET/FETCH vs keyset pagination, and full-text search (Questions 97, 99).'
+          }
+        ]
+      },
+      {
+        id: 'group-sql-theory',
+        title: 'Additional SQL Theory',
+        topics: [
+          {
+            id: 'sql-theory-database-fundamentals',
+            title: 'A. Database Fundamentals',
+            status: 'needed',
+            noteFile: 'SQL/Theory_A_Database_Fundamentals.md',
+            summary: 'Database vs DBMS vs RDBMS, relational model, tables/rows/columns, keys (Primary, Foreign, Candidate, Super, Composite), and integrity constraints.'
+          },
+          {
+            id: 'sql-theory-command-categories',
+            title: 'B. SQL Command Categories',
+            status: 'needed',
+            noteFile: 'SQL/Theory_B_SQL_Command_Categories.md',
+            summary: 'DDL, DML, DQL, DCL, TCL command groups, DELETE vs DROP vs TRUNCATE, and transaction control with COMMIT, ROLLBACK, and SAVEPOINT.'
+          },
+          {
+            id: 'sql-theory-database-design',
+            title: 'C. Database Design',
+            status: 'needed',
+            noteFile: 'SQL/Theory_C_Database_Design.md',
+            summary: 'Database schemas, ER models and diagrams, functional dependencies, normalization (1NF, 2NF, 3NF, BCNF), and denormalization trade-offs.'
+          },
+          {
+            id: 'sql-theory-advanced-concepts',
+            title: 'D. Advanced Database Concepts',
+            status: 'needed',
+            noteFile: 'SQL/Theory_D_Advanced_Database_Concepts.md',
+            summary: 'Views, stored procedures, functions, triggers, ACID properties, transaction isolation levels, deadlocks, indexes, and query execution plans.'
+          }
+        ]
+      }
+    ]
   }
 ];
 

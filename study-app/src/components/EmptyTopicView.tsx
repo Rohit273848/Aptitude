@@ -18,12 +18,33 @@ export const EmptyTopicView: React.FC<EmptyTopicViewProps> = ({
   const [copied, setCopied] = useState(false);
 
   // Recommended file convention
-  const isSystemDesign = subject.section === 'System Design' || subject.id.includes('system-design') || topic.id.startsWith('hld-');
-  const isDsa = !isSystemDesign && (subject.section === 'DSA' || subject.id.includes('dsa') || subject.id.includes('coding'));
+  const isSql = subject.section === 'SQL' || subject.id.includes('sql') || topic.id.startsWith('sql-');
+  const isSystemDesign = !isSql && (subject.section === 'System Design' || subject.id.includes('system-design') || topic.id.startsWith('hld-'));
+  const isDsa = !isSql && !isSystemDesign && (subject.section === 'DSA' || subject.id.includes('dsa') || subject.id.includes('coding'));
   const suggestedFileName = topic.noteFile ? topic.noteFile.split('/').pop() : `${topic.title.replace(/[^a-zA-Z0-9]+/g, '_')}.md`;
-  const suggestedPath = topic.noteFile || (isSystemDesign ? `SystemDesign/${suggestedFileName}` : isDsa ? `DSA/${suggestedFileName}` : `Aptitude/Numarical/${suggestedFileName}`);
+  const suggestedPath = topic.noteFile || (isSql ? `SQL/${suggestedFileName}` : isSystemDesign ? `SystemDesign/${suggestedFileName}` : isDsa ? `DSA/${suggestedFileName}` : `Aptitude/Numarical/${suggestedFileName}`);
 
-  const boilerplateMarkdown = isSystemDesign
+  const boilerplateMarkdown = isSql
+    ? `# ${topic.title}
+
+> **SQL & Databases Study Notes** — ${group.title}.
+
+## 1. Core Concepts & Syntax
+- Key concepts and SQL syntax for ${topic.title}.
+
+\`\`\`sql
+-- Example SQL query
+SELECT column_name
+FROM table_name
+WHERE condition;
+\`\`\`
+
+## 2. Practice Questions
+| No. | Question | Solution |
+| :--- | :--- | :--- |
+| - | Add practice queries here | \`SELECT ...\` |
+`
+    : isSystemDesign
     ? `---
 id: "${topic.id}"
 title: "${topic.title}"
